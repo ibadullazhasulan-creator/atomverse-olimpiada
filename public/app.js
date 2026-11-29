@@ -199,12 +199,12 @@ function renderStatic() {
   $('featList').innerHTML = [['book', 'f1'], ['check', 'f2'], ['timer', 'f3'], ['lang', 'f4']].map(([i, k]) => `<div class="glass"><div class="ico">${ico(i)}</div><h3>${esc(t(k + 'h'))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
   $('modList').innerHTML = TRACKS.map((tr) => `<h3 class="trk-h">${esc(L(tr.t))}</h3>` + tr.mods.map((m, i) => `<div class="glass mod"><div class="num">${i + 1}</div><div><h3>${esc(L(m.t))}</h3><p>${esc(L(m.d))}</p></div></div>`).join('')).join('');
   const wa = String(CFG.whatsapp || '').replace(/\D/g, '');
-  const waLink = (msg) => `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+  const waLink = (msg) => CFG.whatsappLink || `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
   const card = (k, price, best) => `<div class="glass pcard${best ? ' best' : ''}">${best ? `<span class="tag">${esc(t('bestTag'))}</span>` : ''}
     <span class="kick">${esc(t(k + 'Kick'))}</span><h3>${esc(t(k + 'H'))}</h3>
     <div class="amt">${money(price).replace(' ₸', '')} <small>₸</small></div><div style="color:var(--mut)">${esc(t('once'))}</div>
     <ul>${[k + '1', k + '2', k + '3', 'inc4', 'inc5'].map((x) => `<li>${esc(t(x))}</li>`).join('')}</ul>
-    ${wa ? `<a class="btn wa" href="${esc(waLink(t(k + 'Msg')))}" target="_blank" rel="noopener">${esc(t('payWa'))} · ${money(price)}</a>` : ''}</div>`;
+    ${(wa || CFG.whatsappLink) ? `<a class="btn wa" href="${esc(waLink(t(k + 'Msg')))}" target="_blank" rel="noopener">${esc(t('payWa'))} · ${money(price)}</a>` : ''}</div>`;
   $('pkgs').innerHTML = card('p1', CFG.prices.one, false) + card('pa', CFG.prices.all, true);
   updateHeader();
   const db = $('demo');
