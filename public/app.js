@@ -3,17 +3,23 @@
 const CFG = window.AV_CONFIG;
 const TRACKS = [
   { id: 'c7', t: { kk: 'Химия 7', ru: 'Химия 7' }, mods: window.AV_COURSE7 || [], mock: 'mock7' },
-  { id: 'base', t: { kk: 'Негізгі курс', ru: 'Базовый курс' }, mods: window.AV_COURSE, mock: 'mock' },
+  { id: 'base', t: { kk: 'Химия 8', ru: 'Химия 8' }, mods: window.AV_COURSE, mock: 'mock' },
   { id: 'c9', t: { kk: 'Химия 9', ru: 'Химия 9' }, mods: window.AV_COURSE9 || [], mock: 'mock9' }
 ].filter((tr) => tr.mods.length);
 const ALL = TRACKS.flatMap((tr) => tr.mods);
 const DEF = TRACKS.find((x) => x.id === 'base') || TRACKS[0];
 let TK = DEF.id, C = DEF.mods;
 const curTrack = () => TRACKS.find((tr) => tr.id === TK) || DEF;
-function pickTrack() { const sv = LS.get('av_trk', null); if (TRACKS.some((x) => x.id === sv)) return setTrack(sv); const g = (S.student && String(S.student.grade || '').match(/\d+/)) || []; setTrack(g[0] === '7' ? 'c7' : g[0] === '9' ? 'c9' : DEF.id); }
+function pickTrack() { const mine = myTracks(), sv = LS.get('av_trk', null); if (mine.some((x) => x.id === sv)) return setTrack(sv); if (mine.length === 1) return setTrack(mine[0].id); const g = (S.student && String(S.student.grade || '').match(/\d+/)) || []; setTrack(g[0] === '7' ? 'c7' : g[0] === '9' ? 'c9' : DEF.id); }
 function setTrack(id) { const tr = TRACKS.find((x) => x.id === id) || DEF; TK = tr.id; C = tr.mods; }
 const trackOfKey = (key) => TRACKS.find((tr) => tr.mock === key || tr.mods.some((m) => m.id === key)) || DEF;
 const isMock = (key) => TRACKS.some((tr) => tr.mock === key);
+// Пакет: 'all' — барлық сыныптар, әйтпесе бір сыныптың id-і (c7 / base / c9)
+const PKG_IDS = ['c7', 'base', 'c9', 'all'];
+const pkgOf = (s) => (s && PKG_IDS.includes(s.pkg)) ? s.pkg : 'all';
+const myTracks = () => { const p = pkgOf(S.student); return p === 'all' ? TRACKS : TRACKS.filter((tr) => tr.id === p); };
+const pkgPrice = (p) => p === 'all' ? CFG.prices.all : CFG.prices.one;
+const pkgLabel = (p) => p === 'all' ? t('pkgAll') : t('pkgOne') + ': ' + L((TRACKS.find((x) => x.id === p) || {}).t || '');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -22,17 +28,17 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSO
 const TX = {
   kk: {
     kick: 'Химия олимпиадасына дайындық курсы', lead: 'Атом құрылысынан бастап тотығу-тотықсыздануға дейін: теория, шешуі бар олимпиада есептері және таймерлі сынақ олимпиада — бәрі бір платформада.',
-    ctaIn: 'Курсқа кіру', ctaPrice: 'Бағасы мен қосылу', pillA: 'Шексіз доступ —', pillB: 'бір рет төлем', scroll: 'Төмен қарай',
+    ctaIn: 'Курсқа кіру', ctaPrice: 'Пакеттер мен бағасы', pillA: '1 сынып —', pillB: '· барлық сыныптар —', pillC: '· шексіз доступ', scroll: 'Төмен қарай',
     aboutH: 'Олимпиадаға жүйелі дайындық', aboutP: 'Atomverse — оқушы өз қарқынымен оқитын, нәтижесін бірден көретін заманауи онлайн курс.',
     f1h: 'Қысқа да нақты теория', f1p: 'Әр модульде олимпиадаға қажетті негізгі ережелер мен формулалар.',
     f2h: 'Шешуі бар есептер', f2p: 'Әр жауаптан кейін дұрыс шешу жолы бірден көрсетіледі.',
     f3h: 'Сынақ олимпиада', f3p: 'Барлық тақырыптан аралас сұрақтар, таймермен — нағыз олимпиададағыдай.',
     f4h: 'Прогресс және 2 тіл', f4p: 'Нәтижелер сақталады; курсты қазақша немесе орысша оқуға болады.',
-    progH: 'Курс бағдарламасы', progP: '3 бөлім, 18 модуль: «Химия 7», «Негізгі курс» және «Химия 9». Әр модульде теория мен олимпиада деңгейіндегі тапсырмалар.',
-    priceH: 'Бағасы', priceP: 'Бір рет төлейсіз — курс сізде мерзімсіз қалады.', unlim: 'Шексіз доступ', once: 'бір рет төлем · мерзімі шектелмейді',
-    inc1: '18 модуль: «Химия 7», «Негізгі курс», «Химия 9»', inc2: 'Шешуі бар олимпиада есептері', inc3: 'Таймерлі сынақ олимпиада', inc4: 'Жеке кабинет және прогресс', inc5: 'Қазақ және орыс тілдері',
+    progH: 'Курс бағдарламасы', progP: '3 сынып, 18 модуль: «Химия 7», «Химия 8» және «Химия 9». Әр модульде теория мен олимпиада деңгейіндегі тапсырмалар.',
+    priceH: 'Пакеттер', priceP: 'Бір рет төлейсіз — таңдаған сыныптарыңыз сізде мерзімсіз қалады. Төлем WhatsApp арқылы.', p1Kick: '1 сынып', p1H: 'Бір сыныпқа шексіз доступ', p11: 'Таңдаған 1 сыныптың 6 модулі (7, 8 немесе 9)', p12: 'Сол сыныптың 36 есебі шешуімен', p13: 'Сол сыныпқа таймерлі сынақ олимпиада', p1Msg: 'Сәлеметсіз бе! Atomverse курсының «1 сынып» пакетін (5 000 ₸) сатып алғым келеді. Сынып: ', paKick: 'Барлық сыныптар', paH: '7, 8, 9-сыныптар — бәрі бірге', pa1: 'Үш сыныптың 18 модулі', pa2: '108 олимпиада есебі шешуімен', pa3: 'Әр сыныпқа жеке сынақ олимпиада', paMsg: 'Сәлеметсіз бе! Atomverse курсының «Барлық сыныптар» пакетін (12 000 ₸) сатып алғым келеді.', bestTag: 'Тиімді', payWa: 'WhatsApp арқылы төлеу', pkgOne: '1 сынып', pkgAll: 'Барлық сыныптар', haveH: 'Логиныңыз бар ма?', haveP: 'Төлем жасалған соң админ сізге логин мен құпия сөз береді.', unlim: 'Шексіз доступ', once: 'бір рет төлем · мерзімі шектелмейді',
+    inc1: '18 модуль: «Химия 7», «Химия 8», «Химия 9»', inc2: 'Шешуі бар олимпиада есептері', inc3: 'Таймерлі сынақ олимпиада', inc4: 'Жеке кабинет және прогресс', inc5: 'Қазақ және орыс тілдері',
     buyWa: 'WhatsApp арқылы жазылу', buyNo: 'Жазылу үшін мұғаліміңізге хабарласыңыз', haveLogin: 'Логиным бар — кіру',
-    howH: 'Қалай қосылуға болады?', s1h: 'Хабарласыңыз', s1p: 'Курсқа жазылғыңыз келетінін айтыңыз.', s2h: 'Төлем жасаңыз', s2p: '5 000 ₸ — бір рет қана.', s3h: 'Логин мен құпия сөз алыңыз', s3p: 'Админ сізді жүйеге қосады, сосын кабинетке кіресіз.',
+    howH: 'Қалай қосылуға болады?', s1h: 'Пакетті таңдаңыз', s1p: '«WhatsApp арқылы төлеу» батырмасын басыңыз — хабарлама өзі толтырылады.', s2h: 'Төлем жасаңыз', s2p: '1 сынып — 5 000 ₸, барлық сыныптар — 12 000 ₸. Бір рет қана.', s3h: 'Логин мен құпия сөз алыңыз', s3p: 'Админ сізді жүйеге қосады, сосын кабинетке кіресіз.',
     foot: 'Химия олимпиадасына дайындық платформасы', cpy1: '© 2026 ATOMVERSE. Барлық құқықтар қорғалған.', cpy2: 'Автор: Нұрділлаева Роза Өтемұратқызы.', cpy3: 'Қазақстан Республикасының авторлық құқықпен қорғалатын объектілерге құқықтардың мемлекеттік тізіліміне енгізілген.', cpy4: 'Куәлік № 82171, 27.11.2026 ж.',
     loginKick: 'Atomverse', loginH: 'Жүйеге кіру', setupHint: 'Алғашқы кіру: админ құпия сөзін өзіңіз ойлап табыңыз (кемінде 8 таңба). Ол базада шифрланып сақталады.', adminPass2: 'Құпия сөзді қайталаңыз', ePass8: 'Құпия сөз кемінде 8 таңба болсын.', ePassMatch: 'Құпия сөздер сәйкес емес.', tabStudent: 'Оқушы', tabAdmin: 'Админ', login: 'Логин', password: 'Құпия сөз', adminPass: 'Админ құпия сөзі', enter: 'Кіру',
     loginHint: 'Логин мен құпия сөзді курс админі береді.', errEmpty: 'Логин мен құпия сөзді жазыңыз.', errCred: 'Логин немесе құпия сөз қате.', errBlocked: 'Доступ уақытша жабылған. Админге хабарласыңыз.', errAdmin: 'Құпия сөз қате.', errNet: 'Байланыс қатесі. Қайта көріңіз.', errSetup: 'Деректер қоры әлі қосылмаған.',
@@ -46,7 +52,7 @@ const TX = {
     aTotal: 'барлық оқушы', aActive: 'белсенді', aPaid: 'төлеген', aSum: 'түсім', add: '+ Оқушы қосу', search: 'Іздеу: аты, логин, сынып…',
     cName: 'Оқушы', cLogin: 'Логин', cPay: 'Төлем', cProg: 'Прогресс', cSeen: 'Соңғы кіру', cAct: '',
     paid: 'Төледі', unpaid: 'Төлемеген', blocked: 'Жабық', never: 'кірмеген', edit: 'Өзгерту', block: 'Жабу', unblock: 'Ашу', del: 'Жою',
-    fName: 'Аты-жөні', fGrade: 'Сынып', fPhone: 'Телефон', fLogin: 'Логин (латынша)', fPass: 'Құпия сөз', fPassKeep: 'Жаңа құпия сөз (бос қалса — өзгермейді)', gen: 'Генерациялау', fPaid: 'Төлем жасалды (5 000 ₸)', fActive: 'Доступ ашық', fNote: 'Ескертпе',
+    fName: 'Аты-жөні', fGrade: 'Сынып', fPhone: 'Телефон', fLogin: 'Логин (латынша)', fPass: 'Құпия сөз', fPassKeep: 'Жаңа құпия сөз (бос қалса — өзгермейді)', gen: 'Генерациялау', fPaid: 'Төлем жасалды', fPkg: 'Пакет', fActive: 'Доступ ашық', fNote: 'Ескертпе',
     save: 'Сақтау', cancel: 'Болдырмау', addH: 'Жаңа оқушы', editH: 'Оқушыны өзгерту', saved: 'Сақталды', credH: 'Оқушыға жіберіңіз:', copy: 'Көшіру', copied: 'Көшірілді', close: 'Жабу',
     delH: 'Оқушыны жою керек пе?', delP: 'Оқушы мен оның прогресі толық өшіріледі. Бұл әрекетті қайтару мүмкін емес.',
     eLogin: 'Логин: 3–32 латын әрпі, сан, . _ -', eName: 'Аты-жөнін жазыңыз.', ePass: 'Құпия сөз кемінде 4 таңба.', eExists: 'Бұл логин бос емес.', empty: 'Әзірге оқушы жоқ. «Оқушы қосу» батырмасын басыңыз.', noFound: 'Ештеңе табылмады.',
@@ -56,17 +62,17 @@ const TX = {
   },
   ru: {
     kick: 'Курс подготовки к олимпиаде по химии', lead: 'От строения атома до окислительно-восстановительных реакций: теория, олимпиадные задачи с решениями и пробная олимпиада с таймером — всё на одной платформе.',
-    ctaIn: 'Войти в курс', ctaPrice: 'Цена и подключение', pillA: 'Безлимитный доступ —', pillB: 'разовая оплата', scroll: 'Листайте вниз',
+    ctaIn: 'Войти в курс', ctaPrice: 'Пакеты и цены', pillA: '1 класс —', pillB: '· все классы —', pillC: '· безлимитный доступ', scroll: 'Листайте вниз',
     aboutH: 'Системная подготовка к олимпиаде', aboutP: 'Atomverse — современный онлайн-курс, где ученик занимается в своём темпе и сразу видит результат.',
     f1h: 'Краткая и точная теория', f1p: 'В каждом модуле — ключевые правила и формулы для олимпиады.',
     f2h: 'Задачи с решениями', f2p: 'После каждого ответа сразу показывается правильный ход решения.',
     f3h: 'Пробная олимпиада', f3p: 'Смешанные вопросы по всем темам с таймером — как на настоящей олимпиаде.',
     f4h: 'Прогресс и 2 языка', f4p: 'Результаты сохраняются; курс можно проходить на казахском или русском.',
-    progH: 'Программа курса', progP: '3 раздела, 18 модулей: «Химия 7», «Базовый курс» и «Химия 9». В каждом модуле — теория и задания олимпиадного уровня.',
-    priceH: 'Стоимость', priceP: 'Платите один раз — курс остаётся у вас без ограничения срока.', unlim: 'Безлимитный доступ', once: 'разовая оплата · без ограничения срока',
-    inc1: '18 модулей: «Химия 7», «Базовый курс», «Химия 9»', inc2: 'Олимпиадные задачи с решениями', inc3: 'Пробная олимпиада с таймером', inc4: 'Личный кабинет и прогресс', inc5: 'Казахский и русский языки',
+    progH: 'Программа курса', progP: '3 класса, 18 модулей: «Химия 7», «Химия 8» и «Химия 9». В каждом модуле — теория и задания олимпиадного уровня.',
+    priceH: 'Пакеты', priceP: 'Платите один раз — выбранные классы остаются у вас без ограничения срока. Оплата через WhatsApp.', p1Kick: '1 класс', p1H: 'Безлимитный доступ к одному классу', p11: '6 модулей выбранного класса (7, 8 или 9)', p12: '36 задач этого класса с решениями', p13: 'Пробная олимпиада с таймером для этого класса', p1Msg: 'Здравствуйте! Хочу купить пакет «1 класс» курса Atomverse (5 000 ₸). Класс: ', paKick: 'Все классы', paH: '7, 8, 9 классы — всё вместе', pa1: '18 модулей трёх классов', pa2: '108 олимпиадных задач с решениями', pa3: 'Отдельная пробная олимпиада для каждого класса', paMsg: 'Здравствуйте! Хочу купить пакет «Все классы» курса Atomverse (12 000 ₸).', bestTag: 'Выгодно', payWa: 'Оплатить через WhatsApp', pkgOne: '1 класс', pkgAll: 'Все классы', haveH: 'Есть логин?', haveP: 'После оплаты администратор выдаст вам логин и пароль.', unlim: 'Безлимитный доступ', once: 'разовая оплата · без ограничения срока',
+    inc1: '18 модулей: «Химия 7», «Химия 8», «Химия 9»', inc2: 'Олимпиадные задачи с решениями', inc3: 'Пробная олимпиада с таймером', inc4: 'Личный кабинет и прогресс', inc5: 'Казахский и русский языки',
     buyWa: 'Записаться через WhatsApp', buyNo: 'Для записи обратитесь к своему учителю', haveLogin: 'У меня есть логин — войти',
-    howH: 'Как подключиться?', s1h: 'Свяжитесь с нами', s1p: 'Сообщите, что хотите записаться на курс.', s2h: 'Оплатите', s2p: '5 000 ₸ — всего один раз.', s3h: 'Получите логин и пароль', s3p: 'Админ добавит вас в систему, и вы войдёте в кабинет.',
+    howH: 'Как подключиться?', s1h: 'Выберите пакет', s1p: 'Нажмите «Оплатить через WhatsApp» — сообщение заполнится само.', s2h: 'Оплатите', s2p: '1 класс — 5 000 ₸, все классы — 12 000 ₸. Один раз.', s3h: 'Получите логин и пароль', s3p: 'Админ добавит вас в систему, и вы войдёте в кабинет.',
     foot: 'Платформа подготовки к олимпиаде по химии', cpy1: '© 2026 ATOMVERSE. Все права защищены.', cpy2: 'Автор: Нұрділлаева Роза Өтемұратқызы.', cpy3: 'Внесено в Государственный реестр прав на объекты, охраняемые авторским правом, Республики Казахстан.', cpy4: 'Свидетельство № 82171 от 27.11.2026 г.',
     loginKick: 'Atomverse', loginH: 'Вход в систему', setupHint: 'Первый вход: придумайте пароль администратора (минимум 8 символов). Он хранится в базе в зашифрованном виде.', adminPass2: 'Повторите пароль', ePass8: 'Пароль должен быть не короче 8 символов.', ePassMatch: 'Пароли не совпадают.', tabStudent: 'Ученик', tabAdmin: 'Админ', login: 'Логин', password: 'Пароль', adminPass: 'Пароль администратора', enter: 'Войти',
     loginHint: 'Логин и пароль выдаёт администратор курса.', errEmpty: 'Введите логин и пароль.', errCred: 'Неверный логин или пароль.', errBlocked: 'Доступ временно закрыт. Обратитесь к админу.', errAdmin: 'Неверный пароль.', errNet: 'Ошибка соединения. Попробуйте ещё раз.', errSetup: 'Сервер ещё не настроен (база данных не подключена).',
@@ -80,7 +86,7 @@ const TX = {
     aTotal: 'всего учеников', aActive: 'активных', aPaid: 'оплатили', aSum: 'выручка', add: '+ Добавить ученика', search: 'Поиск: имя, логин, класс…',
     cName: 'Ученик', cLogin: 'Логин', cPay: 'Оплата', cProg: 'Прогресс', cSeen: 'Последний вход', cAct: '',
     paid: 'Оплачено', unpaid: 'Не оплачено', blocked: 'Закрыт', never: 'не входил', edit: 'Изменить', block: 'Закрыть', unblock: 'Открыть', del: 'Удалить',
-    fName: 'ФИО', fGrade: 'Класс', fPhone: 'Телефон', fLogin: 'Логин (латиницей)', fPass: 'Пароль', fPassKeep: 'Новый пароль (пусто — без изменений)', gen: 'Сгенерировать', fPaid: 'Оплата получена (5 000 ₸)', fActive: 'Доступ открыт', fNote: 'Заметка',
+    fName: 'ФИО', fGrade: 'Класс', fPhone: 'Телефон', fLogin: 'Логин (латиницей)', fPass: 'Пароль', fPassKeep: 'Новый пароль (пусто — без изменений)', gen: 'Сгенерировать', fPaid: 'Оплата получена', fPkg: 'Пакет', fActive: 'Доступ открыт', fNote: 'Заметка',
     save: 'Сохранить', cancel: 'Отмена', addH: 'Новый ученик', editH: 'Изменить ученика', saved: 'Сохранено', credH: 'Отправьте ученику:', copy: 'Копировать', copied: 'Скопировано', close: 'Закрыть',
     delH: 'Удалить ученика?', delP: 'Ученик и его прогресс будут удалены полностью. Это действие нельзя отменить.',
     eLogin: 'Логин: 3–32 латинских буквы, цифры, . _ -', eName: 'Введите ФИО.', ePass: 'Пароль — минимум 4 символа.', eExists: 'Этот логин уже занят.', empty: 'Пока нет учеников. Нажмите «Добавить ученика».', noFound: 'Ничего не найдено.',
@@ -114,7 +120,7 @@ async function api(action, body) {
 // Демо: браузер ішіндегі сақтау
 const DK = 'av_demo_db';
 const ddb = () => LS.get(DK, { students: {}, progress: {} });
-const pub = (s) => ({ login: s.login, name: s.name, grade: s.grade, phone: s.phone, paid: !!s.paid, active: s.active !== false, note: s.note, created: s.created, lastSeen: s.lastSeen || null });
+const pub = (s) => ({ pkg: s.pkg || 'all', login: s.login, name: s.name, grade: s.grade, phone: s.phone, paid: !!s.paid, active: s.active !== false, note: s.note, created: s.created, lastSeen: s.lastSeen || null });
 async function demoApi(a, b) {
   const db = ddb(), save = () => LS.set(DK, db);
   let tok = null; try { tok = S.token ? JSON.parse(atob(S.token)) : null; } catch (e) {}
@@ -131,7 +137,7 @@ async function demoApi(a, b) {
       if (!old && !b.password) throw new ApiErr('no_password', 400);
       if (b.password && String(b.password).length < 4) throw new ApiErr('short_password', 400);
       const s = old || { login, created: Date.now() };
-      Object.assign(s, { name: String(b.name).trim(), grade: b.grade || '', phone: b.phone || '', note: b.note || '', paid: !!b.paid, active: b.active !== false });
+      Object.assign(s, { pkg: PKG_IDS.includes(b.pkg) ? b.pkg : 'all', name: String(b.name).trim(), grade: b.grade || '', phone: b.phone || '', note: b.note || '', paid: !!b.paid, active: b.active !== false });
       if (b.password) s.pw = b.password;
       db.students[login] = s; save(); return { student: pub(s) };
     }
@@ -192,9 +198,14 @@ function renderStatic() {
   if (!brand.children.length) brand.innerHTML = 'ATOMVERSE'.split('').map((c, i) => `<span style="transition-delay:${0.15 + i * 0.07}s">${c}</span>`).join('');
   $('featList').innerHTML = [['book', 'f1'], ['check', 'f2'], ['timer', 'f3'], ['lang', 'f4']].map(([i, k]) => `<div class="glass"><div class="ico">${ico(i)}</div><h3>${esc(t(k + 'h'))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
   $('modList').innerHTML = TRACKS.map((tr) => `<h3 class="trk-h">${esc(L(tr.t))}</h3>` + tr.mods.map((m, i) => `<div class="glass mod"><div class="num">${i + 1}</div><div><h3>${esc(L(m.t))}</h3><p>${esc(L(m.d))}</p></div></div>`).join('')).join('');
-  $('incl').innerHTML = ['inc1', 'inc2', 'inc3', 'inc4', 'inc5'].map((k) => `<li>${esc(t(k))}</li>`).join('');
   const wa = String(CFG.whatsapp || '').replace(/\D/g, '');
-  $('buyRow').innerHTML = (wa ? `<a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent('Atomverse')}" target="_blank" rel="noopener">${esc(t('buyWa'))}</a>` : `<span class="kick" style="color:#c9d5ff">${esc(t('buyNo'))}</span>`) + `<button class="btn ghost" data-go="login">${esc(t('haveLogin'))}</button>`;
+  const waLink = (msg) => `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+  const card = (k, price, best) => `<div class="glass pcard${best ? ' best' : ''}">${best ? `<span class="tag">${esc(t('bestTag'))}</span>` : ''}
+    <span class="kick">${esc(t(k + 'Kick'))}</span><h3>${esc(t(k + 'H'))}</h3>
+    <div class="amt">${money(price).replace(' ₸', '')} <small>₸</small></div><div style="color:var(--mut)">${esc(t('once'))}</div>
+    <ul>${[k + '1', k + '2', k + '3', 'inc4', 'inc5'].map((x) => `<li>${esc(t(x))}</li>`).join('')}</ul>
+    ${wa ? `<a class="btn wa" href="${esc(waLink(t(k + 'Msg')))}" target="_blank" rel="noopener">${esc(t('payWa'))} · ${money(price)}</a>` : ''}</div>`;
+  $('pkgs').innerHTML = card('p1', CFG.prices.one, false) + card('pa', CFG.prices.all, true);
   updateHeader();
   const db = $('demo');
   if (MODE === 'demo') { db.textContent = t('demo'); db.classList.remove('hidden'); }
@@ -296,8 +307,8 @@ function renderCabinet() {
   const TR0 = curTrack(), mock = pctOf(P[TR0.mock]);
   const first = String(S.student.name || '').split(/\s+/)[0] || S.student.login;
   box.innerHTML = `
-  <div class="top2"><div><span class="badge b-ok">${esc(t('access'))}</span><h2 style="margin-top:10px">${esc(t('hi'))}, ${esc(first)}!</h2><p>${esc(t('cabSub'))}</p></div></div>
-  <div class="tabs trk" role="tablist">${TRACKS.map((tr) => `<button data-trk="${tr.id}" class="${tr.id === TK ? 'on' : ''}">${esc(L(tr.t))}</button>`).join('')}</div>
+  <div class="top2"><div><span class="badge b-ok">${esc(t('access'))}</span> <span class="pkg">${esc(pkgLabel(pkgOf(S.student)))}</span><h2 style="margin-top:10px">${esc(t('hi'))}, ${esc(first)}!</h2><p>${esc(t('cabSub'))}</p></div></div>
+  ${myTracks().length < 2 ? '' : `<div class="tabs trk" role="tablist">${myTracks().map((tr) => `<button data-trk="${tr.id}" class="${tr.id === TK ? 'on' : ''}">${esc(L(tr.t))}</button>`).join('')}</div>`}
   <div class="stats">
     <div class="glass stat"><b>${done}${t('of')}${C.length}</b><span>${esc(t('stDone'))}</span><div class="bar" style="margin-top:10px"><i style="width:${done / C.length * 100}%"></i></div></div>
     <div class="glass stat"><b>${avg == null ? '—' : avg + '%'}</b><span>${esc(t('stAvg'))}</span></div>
@@ -384,7 +395,7 @@ async function loadStudents() {
 function renderAdmin() {
   const box = $('adm'), L2 = S.students, n = ALL.length;
   const paidN = L2.filter((s) => s.paid).length;
-  const modPct = (s) => Math.round(ALL.filter((m) => s.progress && s.progress[m.id]).length / n * 100);
+  const modPct = (s) => { const mods = (pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s))).flatMap((x) => x.mods); return Math.round(mods.filter((m) => s.progress && s.progress[m.id]).length / Math.max(1, mods.length) * 100); };
   const q = AQ.toLowerCase();
   const list = L2.filter((s) => !q || [s.name, s.login, s.grade, s.phone, s.note].join(' ').toLowerCase().includes(q));
   box.innerHTML = `
@@ -393,7 +404,7 @@ function renderAdmin() {
     <div class="glass stat"><b>${L2.length}</b><span>${esc(t('aTotal'))}</span></div>
     <div class="glass stat"><b>${L2.filter((s) => s.active).length}</b><span>${esc(t('aActive'))}</span></div>
     <div class="glass stat"><b>${paidN}</b><span>${esc(t('aPaid'))}</span></div>
-    <div class="glass stat"><b>${money(paidN * CFG.price)}</b><span>${esc(t('aSum'))}</span></div>
+    <div class="glass stat"><b>${money(L2.filter((s) => s.paid).reduce((a, s) => a + pkgPrice(pkgOf(s)), 0))}</b><span>${esc(t('aSum'))}</span></div>
   </div>
   <div class="glass panel">
     <div class="tools"><input id="aq" placeholder="${esc(t('search'))}" value="${esc(AQ)}" aria-label="${esc(t('search'))}"></div>
@@ -402,8 +413,8 @@ function renderAdmin() {
     ${list.map((s) => { const p = modPct(s); return `<tr>
       <td class="c-who who"><b>${esc(s.name)}</b><span>${esc([s.grade && s.grade + (LANG === 'ru' ? ' кл.' : ' сынып'), s.phone].filter(Boolean).join(' · '))}</span></td>
       <td><code>${esc(s.login)}</code></td>
-      <td>${s.active ? '' : `<span class="badge b-bad">${esc(t('blocked'))}</span> `}<span class="badge ${s.paid ? 'b-ok' : 'b-warn'}">${esc(s.paid ? t('paid') : t('unpaid'))}</span></td>
-      <td><div class="mini"><div class="bar"><i style="width:${p}%"></i></div>${TRACKS.map((tr) => { const pr = s.progress || {}, d = tr.mods.filter((m) => pr[m.id]).length, mk = pctOf(pr[tr.mock]); return `<div style="font-size:12.5px;color:var(--mut);white-space:nowrap">${esc(L(tr.t))}: ${d}/${tr.mods.length}${mk != null ? ' · ' + esc(t('mockShort')) + ' ' + mk + '%' : ''}</div>`; }).join('')}</div></td>
+      <td>${s.active ? '' : `<span class="badge b-bad">${esc(t('blocked'))}</span> `}<span class="badge ${s.paid ? 'b-ok' : 'b-warn'}">${esc(s.paid ? t('paid') : t('unpaid'))}</span><div style="margin-top:6px"><span class="pkg">${esc(pkgLabel(pkgOf(s)))}</span></div></td>
+      <td><div class="mini"><div class="bar"><i style="width:${p}%"></i></div>${(pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s))).map((tr) => { const pr = s.progress || {}, d = tr.mods.filter((m) => pr[m.id]).length, mk = pctOf(pr[tr.mock]); return `<div style="font-size:12.5px;color:var(--mut);white-space:nowrap">${esc(L(tr.t))}: ${d}/${tr.mods.length}${mk != null ? ' · ' + esc(t('mockShort')) + ' ' + mk + '%' : ''}</div>`; }).join('')}</div></td>
       <td class="c-hide" style="color:var(--mut);font-size:13.5px;white-space:nowrap">${esc(fmtDate(s.lastSeen))}</td>
       <td class="c-act"><div class="acts"><button class="btn sm" data-at="${esc(s.login)}">${esc(t('answers'))}</button><button class="btn sm ghost" data-ed="${esc(s.login)}">${esc(t('edit'))}</button><button class="btn sm ghost" data-bl="${esc(s.login)}">${esc(s.active ? t('block') : t('unblock'))}</button><button class="btn sm danger" data-dl="${esc(s.login)}">${esc(t('del'))}</button></div></td></tr>`; }).join('')}
     </tbody></table>`}
@@ -460,6 +471,7 @@ function studentForm(s) {
     <label for="sName">${esc(t('fName'))}</label><input id="sName" value="${esc(s ? s.name : '')}" maxlength="80" required>
     <div class="grid2"><div><label for="sGrade">${esc(t('fGrade'))}</label><input id="sGrade" value="${esc(s ? s.grade : '')}" maxlength="10" placeholder="8"></div>
     <div><label for="sPhone">${esc(t('fPhone'))}</label><input id="sPhone" value="${esc(s ? s.phone : '')}" maxlength="30" inputmode="tel" placeholder="+7 7__ ___ __ __"></div></div>
+    <label for="sPkg">${esc(t('fPkg'))}</label><select id="sPkg">${['c7', 'base', 'c9', 'all'].map((p) => `<option value="${p}" ${(s ? pkgOf(s) : 'all') === p ? 'selected' : ''}>${esc(pkgLabel(p))} — ${money(pkgPrice(p))}</option>`).join('')}</select>
     <label for="sLogin">${esc(t('fLogin'))}</label><input id="sLogin" value="${esc(s ? s.login : '')}" ${isNew ? '' : 'readonly'} autocapitalize="none" spellcheck="false" maxlength="32">
     <label for="sPass">${esc(isNew ? t('fPass') : t('fPassKeep'))}</label>
     <div class="row" style="flex-wrap:nowrap"><input id="sPass" value="${isNew ? genPass() : ''}" autocomplete="new-password" spellcheck="false"><button type="button" class="btn sm ghost" id="sGen">${esc(t('gen'))}</button></div>
@@ -473,10 +485,12 @@ function studentForm(s) {
     $('sLogin').oninput = () => { touched = true; };
     $('sName').oninput = () => { if (!touched) $('sLogin').value = suggestLogin($('sName').value); };
     $('sGen').onclick = () => { $('sPass').value = genPass(); };
+    let pkgTouched = !isNew; $('sPkg').onchange = () => { pkgTouched = true; };
+    $('sGrade').oninput = () => { if (pkgTouched) return; const g = ($('sGrade').value.match(/\d+/) || [])[0]; $('sPkg').value = g === '7' ? 'c7' : g === '8' ? 'base' : g === '9' ? 'c9' : 'all'; };
     $('sCancel').onclick = closeDlg;
     $('sf').onsubmit = async (e) => {
       e.preventDefault();
-      const body = { isNew, name: $('sName').value.trim(), grade: $('sGrade').value.trim(), phone: $('sPhone').value.trim(), login: $('sLogin').value.trim().toLowerCase(), password: $('sPass').value.trim(), paid: $('sPaid').checked, active: $('sActive').checked, note: $('sNote').value.trim() };
+      const body = { isNew, name: $('sName').value.trim(), grade: $('sGrade').value.trim(), phone: $('sPhone').value.trim(), pkg: $('sPkg').value, login: $('sLogin').value.trim().toLowerCase(), password: $('sPass').value.trim(), paid: $('sPaid').checked, active: $('sActive').checked, note: $('sNote').value.trim() };
       if (!body.name) return $('sErr').textContent = t('eName');
       if (!/^[a-z0-9._-]{3,32}$/.test(body.login)) return $('sErr').textContent = t('eLogin');
       if ((isNew || body.password) && body.password.length < 4) return $('sErr').textContent = t('ePass');

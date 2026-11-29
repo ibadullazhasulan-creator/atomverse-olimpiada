@@ -57,7 +57,10 @@ function samePw(pw, salt, hash) {
 }
 const clean = (s, n = 80) => String(s == null ? '' : s).trim().slice(0, n);
 const okLogin = (l) => /^[a-z0-9._-]{3,32}$/.test(l);
-const publicStudent = (s) => ({ login: s.login, name: s.name, grade: s.grade, phone: s.phone, paid: !!s.paid, active: s.active !== false, note: s.note, created: s.created, lastSeen: s.lastSeen || null });
+const PKGS = ['c7', 'base', 'c9', 'all'];
+// Сұрақ/тест кілтінің қай сыныпқа жататынын анықтау: c7-*, mock7 → c7; c9-*, mock9 → c9; қалғаны → base
+const trackOfKey = (k) => /^(c7-|mock7$)/.test(k) ? 'c7' : /^(c9-|mock9$)/.test(k) ? 'c9' : 'base';
+const publicStudent = (s) => ({ pkg: PKGS.includes(s.pkg) ? s.pkg : 'all', login: s.login, name: s.name, grade: s.grade, phone: s.phone, paid: !!s.paid, active: s.active !== false, note: s.note, created: s.created, lastSeen: s.lastSeen || null });
 
 async function getStudent(login) {
   const raw = await redis('HGET', K_STUD, login);
@@ -129,6 +132,7 @@ module.exports = async (req, res) => {
         const s = old || { login, created: Date.now() };
         s.name = name; s.grade = clean(b.grade, 10); s.phone = clean(b.phone, 30); s.note = clean(b.note, 200);
         s.paid = !!b.paid; s.active = b.active !== false;
+        s.pkg = PKGS.includes(b.pkg) ? b.pkg : (s.pkg || 'all');
         if (b.password) {
           if (String(b.password).length < 4) return send(400, { error: 'short_password' });
           Object.assign(s, hashPw(b.password));
@@ -173,6 +177,8 @@ module.exports = async (req, res) => {
       }
       const key = clean(b.key, 20);
       if (!/^[a-z0-9-]+$/.test(key)) return send(400, { error: 'bad_key' });
+      const pkg = PKGS.includes(s.pkg) ? s.pkg : 'all';
+      if (pkg !== 'all' && trackOfKey(key) !== pkg) return send(403, { error: 'not_in_package' });
       const score = Math.max(0, Math.min(1000, +b.score || 0)), total = Math.max(1, Math.min(1000, +b.total || 1));
       const p = await getProgress(authz.l);
       const prev = p[key];
