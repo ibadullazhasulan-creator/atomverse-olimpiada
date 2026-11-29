@@ -1,0 +1,7 @@
+{
+  "name": "atomverse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Atomverse — химия олимпиадасына дайындық курсы (админ + оқушы панелі)",
+  "engines": { "node": ">=18" }
+}
