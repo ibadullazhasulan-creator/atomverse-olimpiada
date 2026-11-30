@@ -153,8 +153,10 @@
   const TPL = { c7: T7, base: T8, c9: T9 };
   const GN = { c7: 7, base: 8, c9: 9 };
   const cache = {};
+  const BIO = { b7: 1, b8: 1 };
   function make(track, v) {
     const key = track + ':' + v; if (cache[key]) return cache[key];
+    if (BIO[track]) { const V = (window.AV_BIO || {})[track] || []; return (cache[key] = { qs: V[v - 1] || [] }); }
     const r = rngOf(GN[track] * 1000 + v * 37 + 11); const tpl = TPL[track]; const qs = [];
     const nCalc = 14;
     for (let i = 0; i < nCalc; i++) { const q = tpl[(i + v) % tpl.length](r); qs.push(q); }
@@ -164,5 +166,6 @@
     for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
     return (cache[key] = { qs });
   }
-  window.AV_VARIANTS = { count: COUNT, per: PER, minutes: MIN, make, key: (track, v) => `v${GN[track]}-${v}`, parse: (key) => { const m = /^v([789])-(\d+)$/.exec(key || ''); if (!m) return null; return { track: { 7: 'c7', 8: 'base', 9: 'c9' }[m[1]], v: +m[2] }; } };
+  const meta = (track) => BIO[track] ? { per: 30, minutes: 60, pts: 50 } : { per: PER, minutes: MIN, pts: PER };
+  window.AV_VARIANTS = { count: COUNT, per: PER, minutes: MIN, meta, make, key: (track, v) => BIO[track] ? `v${track}-${v}` : `v${GN[track]}-${v}`, parse: (key) => { const b = /^v(b7|b8)-(\d+)$/.exec(key || ''); if (b) return { track: b[1], v: +b[2] }; const m = /^v([789])-(\d+)$/.exec(key || ''); if (!m) return null; return { track: { 7: 'c7', 8: 'base', 9: 'c9' }[m[1]], v: +m[2] }; } };
 })();
