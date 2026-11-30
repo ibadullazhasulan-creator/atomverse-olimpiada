@@ -159,9 +159,11 @@
     if (BIO[track]) { const V = (window.AV_BIO || {})[track] || []; return (cache[key] = { qs: V[v - 1] || [] }); }
     const r = rngOf(GN[track] * 1000 + v * 37 + 11); const tpl = TPL[track]; const qs = [];
     const nCalc = 14;
-    for (let i = 0; i < nCalc; i++) { const q = tpl[(i + v) % tpl.length](r); qs.push(q); }
     const pool = POOL[track]().flatMap((m) => m.qs); const start = ((v - 1) * 6) % Math.max(1, pool.length);
-    for (let i = 0; i < PER - nCalc && pool.length; i++) qs.push(pool[(start + i * 7) % pool.length]);
+    const picks = []; for (let i = 0; i < PER - nCalc && pool.length; i++) picks.push(pool[(start + i * 7) % pool.length]);
+    const seen = new Set(picks.map((q) => q.q.kk));
+    for (let i = 0; i < nCalc; i++) { let q, k = 0; do { q = tpl[(i + v + k * 3) % tpl.length](r); k++; } while (seen.has(q.q.kk) && k < 25); seen.add(q.q.kk); qs.push(q); }
+    picks.forEach((q) => qs.push(q));
     // аралас ретпен
     for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
     return (cache[key] = { qs });
