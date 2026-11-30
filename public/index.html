@@ -198,6 +198,19 @@ select option{background:#0b1436}
 .att .aa{color:var(--mut)}
 .att li.aok .aa.me b,.att .aa.ok b{color:var(--ok)}
 .att li.abad .aa.me b{color:var(--bad)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:12px}
+.vbtn{padding:14px 10px;border-radius:16px;border:1px solid var(--line2);background:var(--glass);text-align:center;transition:transform .15s,border-color .15s}
+.vbtn:hover{transform:translateY(-2px);border-color:var(--blue)}
+.vbtn b{display:block;font-family:Montserrat;font-size:22px}
+.vbtn span{font-size:12.5px;color:var(--mut)}
+.sec2{margin:30px 0 4px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.sec2 h3{font-size:22px}
+.sec2 p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.dots button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line2);background:rgba(4,8,26,.5);font-weight:700;font-size:13px;color:var(--mut)}
+.dots button.done{background:rgba(127,178,255,.22);color:#fff;border-color:var(--blue)}
+.dots button.cur{outline:2px solid var(--pearl);outline-offset:1px}
+.opt.sel{border-color:var(--pearl);background:rgba(201,184,255,.16)} .opt.sel .L{background:var(--pearl);color:#1a1240}
 .toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:50;background:#eaf0ff;color:#06102e;padding:10px 18px;border-radius:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 @media(max-width:820px){.price,.price2{grid-template-columns:1fr}}
 @media(max-width:700px){
@@ -309,6 +322,7 @@ select option{background:#0b1436}
 <script src="course7.js"></script>
 <script src="course.js"></script>
 <script src="course9.js"></script>
+<script src="variants.js"></script>
 <script src="scene.js"></script>
 <script src="app.js"></script>
 </body>
