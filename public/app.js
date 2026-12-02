@@ -252,6 +252,7 @@ function go(view, push = true) {
   CURRENT = view; if (view !== 'cabinet') { SUB = null; stopTimer(); }
   ['home', 'login', 'cabinet', 'admin'].forEach((v) => $('v-' + v).classList.toggle('hidden', v !== view));
   document.body.classList.toggle('inner', view !== 'home');
+  document.body.classList.toggle('cabx', view === 'cabinet');
   $('stage').style.opacity = '';
   window.AVScene && window.AVScene.setActive(view === 'home' || view === 'login');
   $('hdr').classList.toggle('solid', view !== 'home' || scrollY > 40);
@@ -262,7 +263,7 @@ function go(view, push = true) {
 }
 function rerender() { if (CURRENT === 'cabinet') renderCabinet(); if (CURRENT === 'admin') renderAdmin(); }
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['home', 'login', 'cabinet', 'admin'].includes(h) && h !== CURRENT) go(h, false); });
-function logout() { LS.del('av_trk'); S.token = null; S.role = null; S.student = null; LS.del('av_tok'); LS.del('av_role'); go('home'); }
+function logout() { if (window.AV_CABVIEW) Object.assign(window.AV_CABVIEW, { mode: 'map', track: null, sec: null, item: null, q: '' }); LS.del('av_trk'); S.token = null; S.role = null; S.student = null; LS.del('av_tok'); LS.del('av_role'); go('home'); }
 
 // ---------------- Кіру ----------------
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -315,6 +316,7 @@ function renderCabinet() {
   if (SUB && SUB.type === 'examres') return renderExamRes();
   if (SUB && SUB.type === 'olv') return renderOlVar();
   if (SUB && SUB.type === 'olerr') return renderOlErr();
+  if (window.renderMapHome) return window.renderMapHome();
   const P = S.progress || {};
   const done = C.filter((m) => P[m.id]).length;
   const pcts = C.map((m) => pctOf(P[m.id])).filter((x) => x != null);
@@ -704,4 +706,345 @@ function showCred(b) {
   const h = location.hash.slice(1);
   go(['home', 'login', 'cabinet', 'admin'].includes(h) ? h : 'home', false);
 })();
+
+// Atomverse — оқушы панелі: білім картасы (граф) + бөлімдер көрінісі + талдау
+// app.js-тен кейін жүктеледі; оның глобал функциялары мен айнымалыларын пайдаланады.
+(function () {
+  const TX2 = {
+    kk: {
+      hi: 'Сәлем', map: 'Білім картасы', mapSub: 'Түйінді басыңыз: пән → бөлім → тапсырма. Тышқанмен жылжытып, дөңгелекпен үлкейтіңіз.',
+      secMods: 'Модульдер', secMock: 'Сынақ олимпиада', secVar: 'Тест нұсқалары', secOl: 'Олимпиада есептері', secErr: 'Қатемен жұмыс',
+      stProg: 'жалпы прогресс', stAvg: 'орташа нәтиже', stTests: 'тапсырылған тест', stErr: 'қатемен жұмыс',
+      search: 'Іздеу: модуль, нұсқа, пән…', myPlan: 'Менің жоспарым', analysis: 'Талдау', close: 'Жабу',
+      warnH: 'Назар аудар', nextH: 'Келесі қадам', warnNone: 'Әлсіз тақырып жоқ. Жарайсыз!', nextNone: 'Барлық тапсырма басталған. Нәтижені жақсартыңыз!',
+      lowRes: 'нәтиже', notStarted: 'әлі басталмаған', errN: 'қайта шығаратын есеп',
+      legOk: 'Орындалды', legPart: 'Жартылай', legBad: 'Төмен / қате', legNew: 'Жаңа',
+      done: 'орындалды', items: 'тапсырма', open: 'Ашу', startB: 'Бастау', again: 'Қайта тапсыру', solB: 'Шешімдерді ашу',
+      result: 'Нәтиже', tries: 'талпыныс', best: 'ең жақсы', last: 'соңғы', secChart: 'Бөлім бойынша нәтижелер', none: '—',
+      qN: 'сұрақ', probN: 'есеп', fullN: 'толық шығарылды', varT: 'Нұсқа', back: '← Картаға қайту', viewMap: 'Карта', viewList: 'Бөлімдер', pick: 'Тізімнен тапсырманы таңдаңыз', noMatch: 'Ештеңе табылмады'
+    },
+    ru: {
+      hi: 'Привет', map: 'Карта знаний', mapSub: 'Нажмите на узел: предмет → раздел → задание. Перетаскивайте мышью, масштаб — колесом.',
+      secMods: 'Модули', secMock: 'Пробная олимпиада', secVar: 'Варианты тестов', secOl: 'Олимпиадные задачи', secErr: 'Работа над ошибками',
+      stProg: 'общий прогресс', stAvg: 'средний результат', stTests: 'тестов пройдено', stErr: 'работа над ошибками',
+      search: 'Поиск: модуль, вариант, предмет…', myPlan: 'Мой план', analysis: 'Анализ', close: 'Закрыть',
+      warnH: 'Обратите внимание', nextH: 'Следующий шаг', warnNone: 'Слабых тем нет. Отлично!', nextNone: 'Все задания начаты. Улучшайте результаты!',
+      lowRes: 'результат', notStarted: 'ещё не начато', errN: 'задач для повторного решения',
+      legOk: 'Выполнено', legPart: 'Частично', legBad: 'Низкий / ошибка', legNew: 'Новое',
+      done: 'выполнено', items: 'заданий', open: 'Открыть', startB: 'Начать', again: 'Пройти снова', solB: 'Открыть решения',
+      result: 'Результат', tries: 'попыток', best: 'лучший', last: 'последний', secChart: 'Результаты по разделу', none: '—',
+      qN: 'вопросов', probN: 'задач', fullN: 'решено полностью', varT: 'Вариант', back: '← К карте', viewMap: 'Карта', viewList: 'Разделы', pick: 'Выберите задание из списка', noMatch: 'Ничего не найдено'
+    }
+  };
+  const T2 = (k) => (TX2[LANG] || TX2.kk)[k] || k;
+  const CV = window.AV_CABVIEW = window.AV_CABVIEW || { mode: 'map', track: null, sec: null, item: null, ana: false, q: '' };
+
+  // ---------- Деректер моделі: пән → бөлім → тапсырма ----------
+  const stOf = (pct) => pct == null ? 'new' : pct >= 80 ? 'ok' : pct >= 50 ? 'part' : 'bad';
+  function model() {
+    const P = S.progress || {};
+    return myTracks().map((tr) => {
+      const secs = [];
+      if (tr.mods.length) secs.push({ id: 'mods', t: T2('secMods'), items: tr.mods.map((m, i) => ({ key: m.id, t: (i + 1) + '. ' + L(m.t), short: String(i + 1), pct: pctOf(P[m.id]), p: P[m.id], meta: m.qs.length + ' ' + T2('qN'), open: () => { setTrack(tr.id); SUB = { type: 'module', i }; } })) });
+      if (tr.mock && tr.mods.length) secs.push({ id: 'mock', t: T2('secMock'), items: [{ key: tr.mock, t: T2('secMock'), short: '★', pct: pctOf(P[tr.mock]), p: P[tr.mock], meta: '15 мин', open: () => { setTrack(tr.id); startMock(); return true; } }] });
+      if (VAR && hasVar(tr)) { const M = VAR.meta(tr.id); secs.push({ id: 'var', t: T2('secVar'), items: Array.from({ length: VAR.count }, (_, i) => { const k = VAR.key(tr.id, i + 1); return { key: k, t: T2('varT') + ' ' + (i + 1), short: String(i + 1), pct: pctOf(P[k]), p: P[k], meta: M.per + ' ' + T2('qN') + ' · ' + M.minutes + ' мин', open: () => { setTrack(tr.id); startExam(tr.id, i + 1); return true; } }; }) }); }
+      if (tr.ol && OL[tr.id]) {
+        secs.push({ id: 'ol', t: T2('secOl'), items: Array.from({ length: 10 }, (_, i) => { const ks = [1, 2, 3, 4, 5].map((k) => P[olKey(tr.ol, i + 1, k)]); const n = ks.filter(Boolean).length, ok = ks.filter((x) => x && x.best >= 2).length;
+          return { key: 'olv' + tr.ol + '-' + (i + 1), t: T2('varT') + ' ' + (i + 1), short: String(i + 1), pct: n ? Math.round(ks.reduce((a, x) => a + (x ? x.best : 0), 0) / 10 * 100) : null, olp: ks, meta: '5 ' + T2('probN') + ' · ' + ok + '/5 ' + T2('fullN'), open: () => { setTrack(tr.id); SUB = { type: 'olv', v: i + 1, open: {} }; } }; }) });
+        const errs = Object.keys(P).filter((k) => (olParse(k) || {}).track === tr.id && P[k].best < 2).length;
+        secs.push({ id: 'err', t: T2('secErr'), items: [{ key: 'olerr-' + tr.id, t: T2('secErr'), short: '!', pct: null, err: errs, st: errs ? 'bad' : (Object.keys(P).some((k) => (olParse(k) || {}).track === tr.id) ? 'ok' : 'new'), meta: errs + ' ' + T2('errN'), open: () => { setTrack(tr.id); SUB = { type: 'olerr', open: {} }; } }] });
+      }
+      secs.forEach((s) => s.items.forEach((it) => { it.st = it.st || stOf(it.pct); it.tr = tr; it.sec = s; }));
+      const all = secs.flatMap((s) => s.items.filter((x) => x.sec.id !== 'err'));
+      const dn = all.filter((x) => x.pct != null);
+      return { tr, secs, total: all.length, done: dn.length, avg: dn.length ? Math.round(dn.reduce((a, x) => a + x.pct, 0) / dn.length) : null };
+    });
+  }
+  function openItem(it) { const r = it.open(); scrollTo(0, 0); if (r !== true) renderCabinet(); }
+
+  // ---------- Негізгі көрініс ----------
+  window.renderMapHome = function () {
+    document.body.classList.add('cabx');
+    const box = $('cab'), M = model(), first = String(S.student.name || '').split(/\s+/)[0] || S.student.login;
+    const items = M.flatMap((m) => m.secs.flatMap((s) => s.items)).filter((x) => x.sec.id !== 'err');
+    const done = items.filter((x) => x.pct != null), tot = items.length;
+    const avg = done.length ? Math.round(done.reduce((a, x) => a + x.pct, 0) / done.length) : null;
+    const tests = done.filter((x) => x.sec.id === 'var' || x.sec.id === 'mock').length;
+    const errs = M.flatMap((m) => m.secs.flatMap((s) => s.items)).filter((x) => x.sec.id === 'err').reduce((a, x) => a + x.err, 0) + done.filter((x) => x.pct < 50 && x.sec.id !== 'ol').length;
+    if (CV.mode === 'track' && M.some((m) => m.tr.id === CV.track)) return renderDrill(M, first);
+    CV.mode = 'map';
+    box.innerHTML = `<div class="mx">
+      <div class="mx-top"><div><span class="mx-kick">${esc(pkgLabel(pkgOf(S.student)))}</span><h2>${esc(T2('hi'))}, ${esc(first)}</h2><p>${esc(T2('mapSub'))}</p></div>
+        <div class="mx-seg"><button class="on">${esc(T2('viewMap'))}</button><button id="mxList">${esc(T2('viewList'))}</button></div></div>
+      <div class="mx-stage" id="mxStage"><canvas id="mxc"></canvas>
+        <div class="mx-tools"><button data-z="1" aria-label="+">+</button><button data-z="-1" aria-label="−">−</button><button data-z="0" aria-label="reset">⟲</button></div>
+        <div class="mx-legend"><span><i class="lg ok"></i>${esc(T2('legOk'))}</span><span><i class="lg part"></i>${esc(T2('legPart'))}</span><span><i class="lg bad"></i>${esc(T2('legBad'))}</span><span><i class="lg new"></i>${esc(T2('legNew'))}</span></div>
+        <div class="mx-tip hidden" id="mxTip"></div>
+        <div class="mx-dockwrap">
+          <div class="mx-ana ${CV.ana ? '' : 'hidden'}" id="mxAna"></div>
+          <div class="mx-dock">
+            <div class="mx-stats">
+              <div><span>${esc(T2('stProg'))}</span><b>↗ ${tot ? Math.round(done.length / tot * 100) : 0}%</b></div>
+              <div><span>${esc(T2('stAvg'))}</span><b>◎ ${avg == null ? '—' : avg + '%'}</b></div>
+              <div><span>${esc(T2('stTests'))}</span><b>▤ ${tests}</b></div>
+              <div><span>${esc(T2('stErr'))}</span><b class="${errs ? 'warn' : ''}">⚑ ${errs}</b></div>
+            </div>
+            <div class="mx-ask"><input id="mxQ" placeholder="${esc(T2('search'))}" value="${esc(CV.q)}" autocomplete="off"><button id="mxGo" aria-label="go">➤</button></div>
+            <div class="mx-row"><button id="mxPlan" class="mx-chip">◉ ${esc(T2('myPlan'))}</button><span class="mx-cnt">${done.length}/${tot} ${esc(T2('done'))}</span><button id="mxAnaB" class="mx-chip ana ${CV.ana ? 'on' : ''}">✦ ${esc(T2('analysis'))}</button></div>
+          </div>
+        </div>
+      </div></div>`;
+    renderAna(M);
+    $('mxAnaB').onclick = () => { CV.ana = !CV.ana; $('mxAna').classList.toggle('hidden', !CV.ana); $('mxAnaB').classList.toggle('on', CV.ana); };
+    $('mxPlan').onclick = () => { CV.mode = 'track'; CV.track = (M.find((m) => m.tr.id === TK) || M[0]).tr.id; CV.sec = null; CV.item = null; renderCabinet(); };
+    $('mxList').onclick = () => $('mxPlan').onclick();
+    startGraph(M);
+  };
+
+  function renderAna(M) {
+    const all = M.flatMap((m) => m.secs.flatMap((s) => s.items));
+    const weak = all.filter((x) => (x.pct != null && x.pct < 70) || (x.sec.id === 'err' && x.err)).sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1)).slice(0, 3);
+    const cur = M.find((m) => m.tr.id === TK) || M[0];
+    const next = [cur, ...M.filter((m) => m !== cur)].flatMap((m) => m.secs.flatMap((s) => s.items)).filter((x) => x.pct == null && x.sec.id !== 'err').slice(0, 2);
+    const card = (x, kind) => `<button class="mx-ac ${kind}" data-ak="${esc(x.key)}"><div><b>${kind === 'bad' ? '⚠ ' : '→ '}${esc(x.t)}</b><span>${esc(L(x.tr.t))} · ${esc(x.sec.t)}</span></div><em>${x.sec.id === 'err' ? x.err + ' ' + esc(T2('errN')) : x.pct != null ? esc(T2('lowRes')) + ' ' + x.pct + '%' : esc(T2('notStarted'))} ↗</em></button>`;
+    $('mxAna').innerHTML = `<div class="mx-ah"><span>✦ ${esc(T2('analysis').toUpperCase())}</span><button id="mxAnaX" aria-label="${esc(T2('close'))}">✕</button></div>
+      <div class="mx-ag">${esc(T2('warnH'))}</div>${weak.length ? weak.map((x) => card(x, 'bad')).join('') : `<p class="mx-an">${esc(T2('warnNone'))}</p>`}
+      <div class="mx-ag">${esc(T2('nextH'))}</div>${next.length ? next.map((x) => card(x, 'next')).join('') : `<p class="mx-an">${esc(T2('nextNone'))}</p>`}`;
+    $('mxAnaX').onclick = () => { CV.ana = false; $('mxAna').classList.add('hidden'); $('mxAnaB').classList.remove('on'); };
+    $('mxAna').querySelectorAll('[data-ak]').forEach((b) => b.onclick = () => { const it = all.find((x) => x.key === b.dataset.ak); if (it) openItem(it); });
+  }
+
+  // ---------- Граф (canvas) ----------
+  let RAF = 0;
+  const COL = { ok: [77, 240, 196], part: [255, 196, 107], bad: [255, 107, 138], new: [104, 160, 170] };
+  function startGraph(M) {
+    cancelAnimationFrame(RAF);
+    const cv = $('mxc'), stage = $('mxStage'), ctx = cv.getContext('2d'), tip = $('mxTip');
+    const nodes = [], edges = [];
+    const root = { x: 0, y: 0, r: 30, kind: 'root', label: S.student.name || S.student.login, d: 0 }; nodes.push(root);
+    const nT = M.length, R1 = nT === 1 ? 0 : 160, R2 = nT === 1 ? 190 : 330, R3 = nT === 1 ? 330 : 480;
+    M.forEach((m, ti) => {
+      const a0 = -Math.PI / 2 + ti / nT * Math.PI * 2, W = Math.PI * 2 / nT;
+      const tn = nT === 1 ? root : { x: Math.cos(a0) * R1, y: Math.sin(a0) * R1, r: 17, kind: 'track', label: L(m.tr.t), sub: m.done + '/' + m.total, m, d: 1 };
+      if (tn !== root) { nodes.push(tn); edges.push({ a: root, b: tn, w: 2.6, kind: 'gold' }); } else { root.label = L(m.tr.t); root.m = m; root.kind = 'root1'; }
+      const nS = m.secs.length;
+      m.secs.forEach((s, si) => {
+        const as = nT === 1 ? -Math.PI / 2 + si / nS * Math.PI * 2 : a0 + (nS === 1 ? 0 : (si / nS - (nS - 1) / (2 * nS)) * W * 0.92);
+        const sn = { x: Math.cos(as) * R2, y: Math.sin(as) * R2, r: 11, kind: 'sec', label: s.t, s, m, d: 2 };
+        const ok = s.items.filter((x) => x.st === 'ok').length; sn.sub = ok + '/' + s.items.length;
+        nodes.push(sn); edges.push({ a: tn, b: sn, w: 1.6, kind: 'violet' });
+        const nI = s.items.length, span = nT === 1 ? Math.min(Math.PI * 2 / nS * 0.8, 1.7) : Math.min(W / nS * 0.95, 1.1);
+        s.items.forEach((it, ii) => {
+          const ai = as + (nI === 1 ? 0 : (ii / (nI - 1) - 0.5) * span);
+          const rr = R3 + (nI > 6 ? (ii % 2) * 46 : 0);
+          const n = { x: Math.cos(ai) * rr, y: Math.sin(ai) * rr, r: s.id === 'err' ? 8 : 5.5, kind: 'item', label: it.t, short: it.short, it, m, d: 3 };
+          nodes.push(n); edges.push({ a: sn, b: n, w: 0.9, kind: 'teal', st: it.st });
+        });
+      });
+    });
+    nodes.forEach((n) => { n.bx = n.x; n.by = n.y; });
+    // жұлдыздар
+    const stars = Array.from({ length: 140 }, (_, i) => ({ x: (Math.sin(i * 91.7) * 0.5 + 0.5), y: (Math.cos(i * 37.3) * 0.5 + 0.5), r: (i % 7 === 0 ? 1.4 : 0.7), p: i * 0.37 }));
+    const parts = edges.map((e, i) => ({ e, t: (i * 0.137) % 1, v: 0.12 + (i % 5) * 0.03 }));
+    let W = 0, H = 0, CY = 0, DPR = 1, cam = { x: 0, y: 0, z: 1 }, fit = 1, hover = null, t0 = performance.now(), drag = null, moved = false;
+    const q = () => (CV.q || '').trim().toLowerCase();
+    const match = (n) => q() && (String(n.label).toLowerCase().includes(q()) || (n.m && L(n.m.tr.t).toLowerCase().includes(q()) && n.kind !== 'item'));
+    function resize() {
+      const r = stage.getBoundingClientRect(), mob = innerWidth <= 700; DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = mob ? Math.round(innerHeight * 0.58) : r.height;
+      cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      CY = mob ? H / 2 : (H - 190) / 2 + 6;
+      const av = mob ? H : H - 190, ax = mob ? 1 : Math.max(1, Math.min(1.9, W / av * 0.8)), ay = mob ? Math.max(1, Math.min(1.7, H / W * 0.85)) : 1;
+      nodes.forEach((n) => { n.x = n.bx * ax; n.y = n.by * ay; }); const ex = Math.max(...nodes.map((n) => Math.abs(n.x))) + 70, ey = Math.max(...nodes.map((n) => Math.abs(n.y))) + 34; fit = Math.min((W - 30) / (2 * ex), ((mob ? H : H - 190) - 20) / (2 * ey)); if (!drag) cam.z = Math.max(cam.z, 0.01);
+    }
+    resize(); cam.z = fit * 0.35;
+    const ro = new ResizeObserver(() => resize()); ro.observe(stage);
+    const toScr = (n) => [W / 2 + (n.x - cam.x) * cam.z, CY + (n.y - cam.y) * cam.z];
+    const toWorld = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - CY) / cam.z + cam.y];
+    let target = { z: fit, x: 0, y: 0 };
+    function frame(now) {
+      if (!cv.isConnected) { ro.disconnect(); return; }
+      const T = (now - t0) / 1000;
+      cam.z += (target.z - cam.z) * 0.07; cam.x += (target.x - cam.x) * 0.07; cam.y += (target.y - cam.y) * 0.07;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+      // фон
+      const g = ctx.createRadialGradient(W / 2, CY, 10, W / 2, CY, Math.max(W, H) * 0.75);
+      g.addColorStop(0, 'rgba(30,80,74,.55)'); g.addColorStop(0.55, 'rgba(10,32,32,.35)'); g.addColorStop(1, 'rgba(3,10,12,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      stars.forEach((s) => { ctx.globalAlpha = 0.25 + 0.25 * Math.sin(T * 1.3 + s.p); ctx.fillStyle = '#bfeee4'; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+      ctx.globalAlpha = 1;
+      const hl = hover ? new Set([hover, ...pathOf(hover)]) : null, anyQ = !!q();
+      // сызықтар
+      ctx.lineCap = 'round';
+      edges.forEach((e) => {
+        const appear = Math.min(1, Math.max(0, (T - 0.25 * e.b.d) * 1.6)); if (appear <= 0) return;
+        const [x1, y1] = toScr(e.a), [x2r, y2r] = toScr(e.b), x2 = x1 + (x2r - x1) * appear, y2 = y1 + (y2r - y1) * appear;
+        const lit = hl ? hl.has(e.b) : anyQ ? match(e.b) || match(e.a) : false, dim = (hl && !lit) || (anyQ && !lit);
+        const gr = ctx.createLinearGradient(x1, y1, x2, y2);
+        if (e.kind === 'gold') { gr.addColorStop(0, 'rgba(255,226,160,.95)'); gr.addColorStop(1, 'rgba(255,170,190,.55)'); }
+        else if (e.kind === 'violet') { gr.addColorStop(0, 'rgba(255,190,210,.6)'); gr.addColorStop(1, 'rgba(170,140,255,.55)'); }
+        else { const c = COL[e.st]; gr.addColorStop(0, 'rgba(170,140,255,.35)'); gr.addColorStop(1, `rgba(${c},.55)`); }
+        ctx.strokeStyle = gr; ctx.globalAlpha = dim ? 0.18 : lit ? 1 : 0.8;
+        ctx.lineWidth = e.w * (lit ? 1.8 : 1) * Math.max(0.6, Math.min(1.4, cam.z / fit));
+        if (e.kind !== 'teal') { ctx.shadowColor = e.kind === 'gold' ? 'rgba(255,210,140,.9)' : 'rgba(190,150,255,.7)'; ctx.shadowBlur = 10; }
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.shadowBlur = 0;
+      });
+      ctx.globalAlpha = 1;
+      // ағын бөлшектері
+      parts.forEach((p) => {
+        if (T < 0.25 * p.e.b.d + 0.6) return;
+        p.t = (p.t + p.v / 60) % 1; const [x1, y1] = toScr(p.e.a), [x2, y2] = toScr(p.e.b);
+        const x = x1 + (x2 - x1) * p.t, y = y1 + (y2 - y1) * p.t, dim = (hl && !hl.has(p.e.b)) || (anyQ && !(match(p.e.b) || match(p.e.a)));
+        ctx.globalAlpha = dim ? 0.1 : 0.9 * Math.sin(p.t * Math.PI);
+        ctx.fillStyle = p.e.kind === 'gold' ? '#fff2cc' : p.e.kind === 'violet' ? '#e9dcff' : '#c8fff1';
+        ctx.beginPath(); ctx.arc(x, y, p.e.kind === 'teal' ? 1.3 : 2, 0, 7); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      // түйіндер
+      nodes.forEach((n) => {
+        const appear = Math.min(1, Math.max(0, (T - 0.25 * n.d - 0.15) * 2)); if (appear <= 0) return;
+        const [x, y] = toScr(n), lit = hl ? hl.has(n) : anyQ ? match(n) : true, k = Math.max(0.42, Math.min(1.5, cam.z * 1.15));
+        const r = n.r * k * appear * (n === hover ? 1.25 : 1) * (n.kind === 'root' || n.kind === 'root1' ? 1 + 0.04 * Math.sin(T * 2) : 1);
+        ctx.globalAlpha = lit ? 1 : 0.22;
+        let c1, c2, glow;
+        if (n.kind === 'root' || n.kind === 'root1') { c1 = '#fff6dc'; c2 = '#c98a2e'; glow = 'rgba(255,205,120,.95)'; }
+        else if (n.kind === 'track') { c1 = '#ffd7e4'; c2 = '#d8456f'; glow = 'rgba(255,110,150,.8)'; }
+        else if (n.kind === 'sec') { c1 = '#efe6ff'; c2 = '#7b54e8'; glow = 'rgba(160,120,255,.8)'; }
+        else { const c = COL[n.it.st]; c1 = `rgb(${c.map((v) => Math.min(255, v + 90))})`; c2 = `rgb(${c.map((v) => v * 0.55)})`; glow = `rgba(${c},.85)`; }
+        ctx.shadowColor = glow; ctx.shadowBlur = n.kind === 'item' ? 8 : 22;
+        const gg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+        gg.addColorStop(0, c1); gg.addColorStop(1, c2); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+        if (n.kind === 'root' || n.kind === 'root1') { // күн тәрізді сақина
+          ctx.strokeStyle = 'rgba(255,220,150,.55)'; ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, r * (1.35 + i * 0.28) + Math.sin(T * 1.5 + i) * 2, 0, 7); ctx.globalAlpha = (lit ? 0.5 : 0.15) / (i + 1); ctx.stroke(); }
+          ctx.globalAlpha = lit ? 1 : 0.22;
+        }
+        // белгілер
+        const zr = cam.z / fit, nearHover = hover && (hover === n || (n.m && hover.m === n.m && n.kind === 'sec' && hover.kind !== 'item'));
+        const showLbl = (n.kind === 'root' && n === hover) || n.kind === 'root1' || n.kind === 'track' || (n.kind === 'sec' && (M.length <= 2 || zr > 1.25 || nearHover)) || n === hover || (n.kind === 'item' && zr > 1.9) || (anyQ && match(n));
+        if (showLbl && appear > 0.6) {
+          const fs = innerWidth <= 700 ? 0.86 : 1; ctx.font = `${n.kind === 'item' ? 600 : 700} ${Math.round((n.kind === 'root' || n.kind === 'root1' ? 14 : n.kind === 'track' ? 13 : 12) * fs)}px Montserrat, Inter, sans-serif`;
+          ctx.fillStyle = '#eafffa'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 6;
+          const isRoot = n.kind === 'root' || n.kind === 'root1', left = !isRoot && n.x < -4;
+          ctx.textAlign = isRoot ? 'center' : left ? 'right' : 'left';
+          const lx = isRoot ? x : left ? x - r - 7 : x + r + 7, ly = isRoot ? y + r * 1.9 + 10 : y;
+          ctx.fillText(n.kind === 'item' && zr <= 1.9 && n !== hover ? n.short : n.label, lx, ly);
+          if (n.sub) { ctx.font = '600 10.5px Inter, sans-serif'; ctx.fillStyle = 'rgba(190,240,228,.75)'; ctx.fillText(n.sub, lx, ly + 14); }
+          ctx.shadowBlur = 0; ctx.textAlign = 'left';
+        } else if (n.kind === 'item' && appear > 0.6 && (cam.z / fit > 1.25 || M.length <= 2)) {
+          ctx.font = '600 9.5px Inter, sans-serif'; ctx.fillStyle = 'rgba(200,245,235,.7)'; ctx.textBaseline = 'middle'; ctx.textAlign = n.x < 0 ? 'right' : 'left'; ctx.fillText(n.short, n.x < 0 ? x - r - 4 : x + r + 4, y); ctx.textAlign = 'left';
+        }
+        ctx.globalAlpha = 1;
+      });
+      RAF = requestAnimationFrame(frame);
+    }
+    function pathOf(n) { const out = []; let cur = n; for (let i = 0; i < 4; i++) { const e = edges.find((x) => x.b === cur); if (!e) break; out.push(e.a); cur = e.a; } edges.forEach((e) => { if (e.a === n) out.push(e.b); }); return out; }
+    function hit(sx, sy) { let best = null, bd = 1e9; const k = Math.max(0.42, Math.min(1.5, cam.z * 1.15)); nodes.forEach((n) => { const [x, y] = toScr(n), d = Math.hypot(x - sx, y - sy); if (d < Math.max(12, n.r * k + 6) && d < bd) { bd = d; best = n; } }); return best; }
+    function showTip(n, sx, sy) {
+      if (!n) { tip.classList.add('hidden'); return; }
+      let h = '';
+      if (n.kind === 'item') { const it = n.it; h = `<b>${esc(it.t)}</b><span>${esc(L(it.tr.t))} · ${esc(it.sec.t)}</span><em class="st-${it.st}">${it.sec.id === 'err' ? it.err + ' ' + esc(T2('errN')) : it.pct == null ? esc(T2('legNew')) : it.pct + '%'}</em>`; }
+      else if (n.kind === 'sec') h = `<b>${esc(n.label)}</b><span>${esc(L(n.m.tr.t))} · ${esc(n.sub)} ${esc(T2('done'))}</span>`;
+      else if (n.m) h = `<b>${esc(L(n.m.tr.t))}</b><span>${n.m.done}/${n.m.total} ${esc(T2('done'))}${n.m.avg != null ? ' · ' + n.m.avg + '%' : ''}</span>`;
+      else h = `<b>${esc(n.label)}</b>`;
+      tip.innerHTML = h; tip.classList.remove('hidden');
+      tip.style.left = Math.min(W - 220, sx + 14) + 'px'; tip.style.top = Math.max(8, sy - 12) + 'px';
+    }
+    function click(n) {
+      if (!n) return;
+      if (n.kind === 'item') return openItem(n.it);
+      if (n.kind === 'sec') { CV.mode = 'track'; CV.track = n.m.tr.id; CV.sec = n.s.id; CV.item = null; return renderCabinet(); }
+      if (n.m) { CV.mode = 'track'; CV.track = n.m.tr.id; CV.sec = null; CV.item = null; return renderCabinet(); }
+    }
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const pointers = new Map(); let pinch = null;
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, pt(e)); moved = false;
+      if (pointers.size === 1) drag = { p: pt(e), cx: target.x, cy: target.y };
+      if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: target.z }; drag = null; } });
+    cv.addEventListener('pointermove', (e) => {
+      const p = pt(e);
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
+      if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; target.z = Math.max(fit * 0.5, Math.min(fit * 4, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)); moved = true; return; }
+      if (drag) { const dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; target.x = drag.cx - dx / cam.z; target.y = drag.cy - dy / cam.z; cam.x = target.x; cam.y = target.y; }
+      else { hover = hit(p[0], p[1]); cv.style.cursor = hover ? 'pointer' : 'grab'; showTip(hover, p[0], p[1]); }
+    });
+    const up = (e) => { const p = pt(e); pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null;
+      if (drag && !moved) click(hit(p[0], p[1])); drag = null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); drag = null; pinch = null; });
+    cv.addEventListener('pointerleave', () => { hover = null; showTip(null); });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const p = pt(e), [wx, wy] = toWorld(p[0], p[1]); const nz = Math.max(fit * 0.5, Math.min(fit * 4, target.z * Math.exp(-e.deltaY * 0.0015)));
+      target.x = wx - (p[0] - W / 2) / nz; target.y = wy - (p[1] - CY) / nz; target.z = nz; }, { passive: false });
+    stage.querySelectorAll('[data-z]').forEach((b) => b.onclick = () => { const z = +b.dataset.z; if (!z) target = { z: fit, x: 0, y: 0 }; else target.z = Math.max(fit * 0.5, Math.min(fit * 4, target.z * (z > 0 ? 1.35 : 1 / 1.35))); });
+    const inp = $('mxQ');
+    const focusMatch = () => { const f = nodes.find((n) => match(n)); if (f) target = { z: Math.max(target.z, fit * 1.6), x: f.x, y: f.y }; return f; };
+    inp.oninput = () => { CV.q = inp.value; };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { const f = focusMatch(); if (!f && q()) toast(T2('noMatch')); } };
+    $('mxGo').onclick = () => { const f = focusMatch(); if (!f && q()) toast(T2('noMatch')); };
+    if (q()) focusMatch();
+    RAF = requestAnimationFrame(frame);
+  }
+
+  // ---------- Бөлімдер көрінісі (drill) ----------
+  function renderDrill(M, first) {
+    cancelAnimationFrame(RAF);
+    const m = M.find((x) => x.tr.id === CV.track) || M[0];
+    const sec = m.secs.find((s) => s.id === CV.sec) || m.secs[0]; CV.sec = sec.id;
+    const it = sec.items.find((x) => x.key === CV.item) || null;
+    const box = $('cab');
+    const chip = (x) => x.sec.id === 'err' ? `<span class="mx-st st-${x.st}">${x.err}</span>` : `<span class="mx-st st-${x.st}">${x.pct == null ? esc(T2('legNew')) : x.pct + '%'}</span>`;
+    box.innerHTML = `<div class="mx dr">
+      <div class="mx-top"><div><button class="back" id="drBack">${esc(T2('back'))}</button><h2>${esc(L(m.tr.t))}</h2><p>${m.done}/${m.total} ${esc(T2('done'))}${m.avg != null ? ' · ' + esc(T2('stAvg')) + ' ' + m.avg + '%' : ''}</p></div>
+        <div class="mx-seg">${M.length > 1 ? M.map((x) => `<button data-dt="${x.tr.id}" class="${x === m ? 'on' : ''}">${esc(L(x.tr.t))}</button>`).join('') : ''}</div></div>
+      <div class="dr-grid">
+        <div class="dr-left glass2">
+          <div class="dr-core"><div class="dr-orb"><div class="orb"></div><div class="orb-ring"></div><div class="orb-ring r2"></div></div>
+          <h3>${esc(L(m.tr.t))}</h3><span class="mx-kick">${m.done}/${m.total} ${esc(T2('done'))}</span></div>
+          <svg class="dr-lines" id="drLines"></svg>
+          <div class="dr-secs" id="drSecs">${m.secs.map((s) => { const ok = s.items.filter((x) => x.st === 'ok').length; return `<button class="dr-sec ${s === sec ? 'on' : ''}" data-ds="${s.id}"><b>${s.id === 'err' ? s.items[0].err : s.items.length}</b><span>${esc(s.t)}</span><i style="width:${s.items.length ? ok / s.items.length * 100 : 0}%"></i></button>`; }).join('')}</div>
+        </div>
+        <div class="dr-list glass2"><div class="dr-h">${esc(sec.t)} <span>${sec.items.length}</span></div>
+          ${sec.items.map((x) => `<button class="dr-item ${x === it ? 'on' : ''}" data-di="${esc(x.key)}"><span class="dot st-${x.st}"></span><div><b>${esc(x.t)}</b><span>${esc(x.meta)}</span></div>${chip(x)}</button>`).join('')}
+        </div>
+        <div class="dr-detail glass2" id="drDetail">${detailHtml(sec, it, m)}</div>
+      </div></div>`;
+    $('drBack').onclick = () => { CV.mode = 'map'; renderCabinet(); };
+    box.querySelectorAll('[data-dt]').forEach((b) => b.onclick = () => { CV.track = b.dataset.dt; CV.sec = null; CV.item = null; renderCabinet(); });
+    box.querySelectorAll('[data-ds]').forEach((b) => b.onclick = () => { CV.sec = b.dataset.ds; CV.item = null; renderCabinet(); });
+    box.querySelectorAll('[data-di]').forEach((b) => b.onclick = () => { CV.item = b.dataset.di; renderCabinet(); if (innerWidth < 900) $('drDetail').scrollIntoView({ behavior: 'smooth' }); });
+    const go1 = $('drGo'); if (go1) go1.onclick = () => openItem(it || sec.items[0]);
+    drawLines();
+    const ro = new ResizeObserver(drawLines); ro.observe($('drSecs'));
+  }
+  function drawLines() {
+    const svg = $('drLines'); if (!svg) return; const left = svg.parentElement, lr = left.getBoundingClientRect(), orb = left.querySelector('.dr-orb').getBoundingClientRect();
+    const ox = orb.left + orb.width / 2 - lr.left, oy = orb.top + orb.height / 2 - lr.top;
+    svg.setAttribute('width', lr.width); svg.setAttribute('height', lr.height); svg.setAttribute('viewBox', `0 0 ${lr.width} ${lr.height}`);
+    const wide = lr.width > 380 && innerWidth > 700;
+    svg.innerHTML = `<defs><linearGradient id="dlg" x1="0" x2="1"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".9"/><stop offset="1" stop-color="#5ff0cf" stop-opacity=".6"/></linearGradient></defs>` +
+      [...left.querySelectorAll('.dr-sec')].map((b) => { const r = b.getBoundingClientRect(), x = r.left - lr.left, y = r.top + r.height / 2 - lr.top;
+        if (!wide) return '';
+        const on = b.classList.contains('on');
+        return `<path d="M${ox} ${oy} C ${ox + (x - ox) * 0.55} ${oy}, ${ox + (x - ox) * 0.45} ${y}, ${x} ${y}" fill="none" stroke="url(#dlg)" stroke-width="${on ? 2.4 : 1.2}" opacity="${on ? 1 : 0.55}" ${on ? 'filter="drop-shadow(0 0 4px #ffd890)"' : ''}/><circle r="2.4" fill="#fff4d0"><animateMotion dur="${2 + Math.random()}s" repeatCount="indefinite" path="M${ox} ${oy} C ${ox + (x - ox) * 0.55} ${oy}, ${ox + (x - ox) * 0.45} ${y}, ${x} ${y}"/></circle>`; }).join('');
+  }
+  function detailHtml(sec, it, m) {
+    const bars = sec.items.map((x) => `<i class="st-${x.st} ${x === it ? 'on' : ''}" style="height:${x.pct == null ? 6 : Math.max(8, x.pct)}%" title="${esc(x.t)}"></i>`).join('');
+    if (!it) {
+      const dn = sec.items.filter((x) => x.pct != null), av = dn.length ? Math.round(dn.reduce((a, x) => a + x.pct, 0) / dn.length) : null;
+      return `<span class="mx-kick">${esc(L(m.tr.t))}</span><h3>${esc(sec.t)}</h3>
+        <div class="dd-big"><span>${esc(T2('stAvg'))}</span><b>${av == null ? '—' : av + '%'}</b></div>
+        <div class="dd-chart">${bars}</div><div class="dd-cap">${esc(T2('secChart'))}</div>
+        <div class="dd-facts"><div><b>${sec.items.length}</b><span>${esc(T2('items'))}</span></div><div><b>${dn.length}</b><span>${esc(T2('done'))}</span></div></div>
+        <p class="mx-an">${esc(T2('pick'))}</p><button class="btn" id="drGo">${esc(T2('open'))} · ${esc(sec.items[0].t)}</button>`;
+    }
+    const p = it.p;
+    let facts = `<div><b>${p ? p.tries || 1 : 0}</b><span>${esc(T2('tries'))}</span></div><div><b>${p && p.total ? Math.round(p.score / p.total * 100) + '%' : '—'}</b><span>${esc(T2('last'))}</span></div>`;
+    if (it.olp) facts = `<div><b>${it.olp.filter((x) => x && x.best >= 2).length}/5</b><span>${esc(T2('fullN'))}</span></div><div><b>${it.olp.filter(Boolean).length}/5</b><span>${esc(T2('done'))}</span></div>`;
+    if (it.sec.id === 'err') facts = `<div><b>${it.err}</b><span>${esc(T2('errN'))}</span></div>`;
+    const olBars = it.olp ? `<div class="dd-ol">${it.olp.map((x, i) => `<div><i class="st-${!x ? 'new' : x.best >= 2 ? 'ok' : x.best >= 1 ? 'part' : 'bad'}"></i><span>№${i + 1}</span></div>`).join('')}</div>` : '';
+    return `<span class="mx-kick">${esc(L(m.tr.t))} · ${esc(sec.t)}</span><h3>${esc(it.t)}</h3><p class="mx-an">${esc(it.meta)}</p>
+      <div class="dd-big"><span>${esc(T2('result'))} · ${esc(T2('best'))}</span><b class="st-${it.st}">${it.sec.id === 'err' ? it.err : it.pct == null ? '—' : it.pct + '%'}</b></div>
+      ${olBars || `<div class="dd-chart">${bars}</div><div class="dd-cap">${esc(T2('secChart'))}</div>`}
+      <div class="dd-facts">${facts}</div>
+      <button class="btn" id="drGo">${esc(it.sec.id === 'ol' || it.sec.id === 'err' ? T2('open') : it.pct == null ? T2('startB') : T2('again'))} →</button>`;
+  }
+})();
+
 }
