@@ -211,6 +211,13 @@ select option{background:#0b1436}
 .dots button.done{background:rgba(127,178,255,.22);color:#fff;border-color:var(--blue)}
 .dots button.cur{outline:2px solid var(--pearl);outline-offset:1px}
 .opt.sel{border-color:var(--pearl);background:rgba(201,184,255,.16)} .opt.sel .L{background:var(--pearl);color:#1a1240}
+.errcard{display:flex;gap:16px;align-items:center;width:100%;margin-top:16px;padding:18px 20px;border-radius:22px;border:1px solid var(--line2);color:inherit}
+.errcard h3{margin:0 0 4px;font-size:18px} .errcard p{margin:0;color:var(--mut);font-size:14px}
+.olp{padding:18px;margin-top:14px} .olh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px} .olh h3{margin:2px 0 0;font-size:18px}
+.olimg{display:block;width:100%;height:auto;border-radius:12px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.olsol{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line2)}
+.olref{margin-top:12px;padding:12px 16px} .olref summary{cursor:pointer;font-weight:600} .olref img{margin-top:12px}
+.btn.sa.ok{background:linear-gradient(135deg,#1fae76,#5fe3a8)} .btn.sa.part{background:linear-gradient(135deg,#d68a1a,#ffc46b);color:#241500} .btn.sa.no{background:linear-gradient(135deg,#c8344c,#ff7d8f)}
 .toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:50;background:#eaf0ff;color:#06102e;padding:10px 18px;border-radius:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 @media(max-width:820px){.price,.price2{grid-template-columns:1fr}}
 @media(max-width:700px){
@@ -247,7 +254,7 @@ select option{background:#0b1436}
         <button class="btn" data-go="login" data-i="ctaIn"></button>
         <a class="btn ghost" href="#price" data-i="ctaPrice"></a>
       </div>
-      <div class="price-pill"><span data-i="pillA"></span><b>5 000 ₸</b><span data-i="pillB"></span><b>12 000 ₸</b><span data-i="pillC"></span></div>
+      <div class="price-pill"><span data-i="pillA"></span><b>5 000 ₸</b><span data-i="pillB"></span><b>10 000 ₸</b><span data-i="pillC"></span></div>
     </div>
     <div class="scroll-hint"><i></i><span data-i="scroll"></span></div>
   </div>
@@ -324,6 +331,7 @@ select option{background:#0b1436}
 <script src="course9.js"></script>
 <script src="bio.js"></script>
 <script src="variants.js"></script>
+<script src="olymp.js"></script>
 <script src="scene.js"></script>
 <script src="app.js"></script>
 </body>

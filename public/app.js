@@ -4,10 +4,16 @@ const CFG = window.AV_CONFIG;
 const TRACKS = [
   { id: 'c7', t: { kk: 'Химия 7', ru: 'Химия 7' }, mods: window.AV_COURSE7 || [], mock: 'mock7' },
   { id: 'base', t: { kk: 'Химия 8', ru: 'Химия 8' }, mods: window.AV_COURSE, mock: 'mock' },
-  { id: 'c9', t: { kk: 'Химия 9', ru: 'Химия 9' }, mods: window.AV_COURSE9 || [], mock: 'mock9' },
+  { id: 'c9', t: { kk: 'Химия 9', ru: 'Химия 9' }, mods: window.AV_COURSE9 || [], mock: 'mock9', ol: 9 },
+  { id: 'c10', t: { kk: 'Химия 10', ru: 'Химия 10' }, mods: [], ol: 10, olOnly: true },
+  { id: 'c11', t: { kk: 'Химия 11', ru: 'Химия 11' }, mods: [], ol: 11, olOnly: true },
   { id: 'b7', t: { kk: 'Биология 7', ru: 'Биология 7' }, mods: [], bio: true },
   { id: 'b8', t: { kk: 'Биология 8', ru: 'Биология 8' }, mods: [], bio: true }
-].filter((tr) => tr.mods.length || (tr.bio && window.AV_BIO && window.AV_BIO[tr.id]));
+].filter((tr) => tr.mods.length || (tr.bio && window.AV_BIO && window.AV_BIO[tr.id]) || (tr.olOnly && window.AV_OLYMP && window.AV_OLYMP[tr.id]));
+const OL = window.AV_OLYMP || {};
+const olKey = (g, v, k) => `ol${g}-${v}-${k}`;
+const olParse = (key) => { const m = /^ol(9|10|11)-(\d+)-(\d)$/.exec(key || ''); return m ? { g: +m[1], v: +m[2], k: +m[3], track: { 9: 'c9', 10: 'c10', 11: 'c11' }[m[1]] } : null; };
+const hasVar = (tr) => !tr.olOnly;
 const ALL = TRACKS.flatMap((tr) => tr.mods);
 const DEF = TRACKS.find((x) => x.id === 'base') || TRACKS[0];
 let TK = DEF.id, C = DEF.mods;
@@ -16,11 +22,11 @@ function pickTrack() { const mine = myTracks(), sv = LS.get('av_trk', null); if 
 function setTrack(id) { const tr = TRACKS.find((x) => x.id === id) || DEF; TK = tr.id; C = tr.mods; }
 const VAR = window.AV_VARIANTS;
 const varOf = (key) => VAR ? VAR.parse(key) : null;
-const trackOfKey = (key) => { const pv = varOf(key); if (pv) return TRACKS.find((tr) => tr.id === pv.track) || DEF; return TRACKS.find((tr) => tr.mock === key || tr.mods.some((m) => m.id === key)) || DEF; };
-const keyTitle = (key) => { const pv = varOf(key); if (pv) return t('varN') + ' ' + pv.v + ' · ' + L(trackOfKey(key).t); if (isMock(key)) return t('mockT') + ' · ' + L(trackOfKey(key).t); const m = ALL.find((x) => x.id === key); return m ? L(m.t) : key; };
+const trackOfKey = (key) => { const po = olParse(key); if (po) return TRACKS.find((tr) => tr.id === po.track) || DEF; const pv = varOf(key); if (pv) return TRACKS.find((tr) => tr.id === pv.track) || DEF; return TRACKS.find((tr) => tr.mock === key || tr.mods.some((m) => m.id === key)) || DEF; };
+const keyTitle = (key) => { const po = olParse(key); if (po) return t('olShort') + ' · ' + L(trackOfKey(key).t) + ' · ' + t('varN') + ' ' + po.v + ' · №' + po.k + ' ' + ((OL[po.track] || {}).titles || [])[po.v - 1]?.[po.k - 1]; const pv = varOf(key); if (pv) return t('varN') + ' ' + pv.v + ' · ' + L(trackOfKey(key).t); if (isMock(key)) return t('mockT') + ' · ' + L(trackOfKey(key).t); const m = ALL.find((x) => x.id === key); return m ? L(m.t) : key; };
 const isMock = (key) => TRACKS.some((tr) => tr.mock === key);
 // Пакет: 'all' — барлық сыныптар, әйтпесе бір сыныптың id-і (c7 / base / c9)
-const PKG_IDS = ['c7', 'base', 'c9', 'b7', 'b8', 'all'];
+const PKG_IDS = ['c7', 'base', 'c9', 'c10', 'c11', 'b7', 'b8', 'all'];
 const pkgOf = (s) => (s && PKG_IDS.includes(s.pkg)) ? s.pkg : 'all';
 const myTracks = () => { const p = pkgOf(S.student); return p === 'all' ? TRACKS : TRACKS.filter((tr) => tr.id === p); };
 const pkgPrice = (p) => p === 'all' ? CFG.prices.all : CFG.prices.one;
@@ -40,17 +46,17 @@ const TX = {
     f3h: 'Сынақ олимпиада', f3p: 'Барлық тақырыптан аралас сұрақтар, таймермен — нағыз олимпиададағыдай.',
     f4h: 'Прогресс және 2 тіл', f4p: 'Нәтижелер сақталады; курсты қазақша немесе орысша оқуға болады.',
     progH: 'Курс бағдарламасы', progP: '3 сынып, 18 модуль: «Химия 7», «Химия 8» және «Химия 9». Әр модульде теория мен олимпиада деңгейіндегі тапсырмалар.',
-    priceH: 'Пакеттер', priceP: 'Бір рет төлейсіз — таңдаған сыныптарыңыз сізде мерзімсіз қалады. Төлем WhatsApp арқылы.', p1Kick: '1 сынып', p1H: 'Бір сыныпқа шексіз доступ', p11: 'Таңдаған 1 сынып: Химия 7, 8, 9 немесе Биология 7, 8', p12: 'Химияда — 6 модуль және 36 есеп шешуімен', p13: 'Сол сыныптың 10 нұсқа тесті', p1Msg: 'Сәлеметсіз бе! Atomverse курсының «1 сынып» пакетін (5 000 ₸) сатып алғым келеді. Сынып: ', paKick: 'Барлық сыныптар', paH: 'Химия 7–9 + Биология 7–8', pa1: 'Химия: 18 модуль, 108 есеп шешуімен', pa2: 'Биология 7, 8: 20 нұсқа тест (30 сұрақтан)', pa3: 'Химия: 30 нұсқа тест + сынақ олимпиада', paMsg: 'Сәлеметсіз бе! Atomverse курсының «Барлық сыныптар» пакетін (12 000 ₸) сатып алғым келеді.', bestTag: 'Тиімді', payWa: 'WhatsApp арқылы төлеу', pkgOne: '1 сынып', pkgAll: 'Барлық сыныптар', haveH: 'Логиныңыз бар ма?', haveP: 'Төлем жасалған соң админ сізге логин мен құпия сөз береді.', unlim: 'Шексіз доступ', once: 'бір рет төлем · мерзімі шектелмейді',
+    priceH: 'Пакеттер', priceP: 'Бір рет төлейсіз — таңдаған сыныптарыңыз сізде мерзімсіз қалады. Төлем WhatsApp арқылы.', p1Kick: '1 сынып', p1H: 'Бір сыныпқа шексіз доступ', p11: 'Таңдаған 1 сынып: Химия 7–11 немесе Биология 7, 8', p12: 'Химия 9–11: 50 олимпиада есебі шешімімен + қатемен жұмыс', p13: 'Химия 7–9 және Биология: 10 нұсқа тест', p1Msg: 'Сәлеметсіз бе! Atomverse курсының «1 сынып» пакетін (5 000 ₸) сатып алғым келеді. Сынып: ', paKick: 'Барлық сыныптар', paH: 'Химия 7–11 + Биология 7–8', pa1: 'Химия 9–11: 150 олимпиада есебі шешімімен және қатемен жұмыс', pa2: 'Химия 7–9: 18 модуль, 30 нұсқа тест, сынақ олимпиада', pa3: 'Биология 7, 8: 20 нұсқа тест (30 сұрақтан)', paMsg: 'Сәлеметсіз бе! Atomverse курсының «Барлық сыныптар» пакетін (10 000 ₸) сатып алғым келеді.', bestTag: 'Тиімді', payWa: 'WhatsApp арқылы төлеу', pkgOne: '1 сынып', pkgAll: 'Барлық сыныптар', haveH: 'Логиныңыз бар ма?', haveP: 'Төлем жасалған соң админ сізге логин мен құпия сөз береді.', unlim: 'Шексіз доступ', once: 'бір рет төлем · мерзімі шектелмейді',
     inc1: '18 модуль: «Химия 7», «Химия 8», «Химия 9»', inc2: 'Шешуі бар олимпиада есептері', inc3: 'Таймерлі сынақ олимпиада', inc4: 'Жеке кабинет және прогресс', inc5: 'Қазақ және орыс тілдері',
     buyWa: 'WhatsApp арқылы жазылу', buyNo: 'Жазылу үшін мұғаліміңізге хабарласыңыз', haveLogin: 'Логиным бар — кіру',
-    howH: 'Қалай қосылуға болады?', s1h: 'Пакетті таңдаңыз', s1p: '«WhatsApp арқылы төлеу» батырмасын басыңыз — хабарлама өзі толтырылады.', s2h: 'Төлем жасаңыз', s2p: '1 сынып — 5 000 ₸, барлық сыныптар — 12 000 ₸. Бір рет қана.', s3h: 'Логин мен құпия сөз алыңыз', s3p: 'Админ сізді жүйеге қосады, сосын кабинетке кіресіз.',
+    howH: 'Қалай қосылуға болады?', s1h: 'Пакетті таңдаңыз', s1p: '«WhatsApp арқылы төлеу» батырмасын басыңыз — хабарлама өзі толтырылады.', s2h: 'Төлем жасаңыз', s2p: '1 сынып — 5 000 ₸, барлық сыныптар — 10 000 ₸. Бір рет қана.', s3h: 'Логин мен құпия сөз алыңыз', s3p: 'Админ сізді жүйеге қосады, сосын кабинетке кіресіз.',
     foot: 'Химия олимпиадасына дайындық платформасы', cpy1: '© 2026 ATOMVERSE. Барлық құқықтар қорғалған.', cpy2: 'Автор: Нұрділлаева Роза Өтемұратқызы.', cpy3: 'Қазақстан Республикасының авторлық құқықпен қорғалатын объектілерге құқықтардың мемлекеттік тізіліміне енгізілген.', cpy4: 'Куәлік № 82171, 27.11.2026 ж.',
     loginKick: 'Atomverse', loginH: 'Жүйеге кіру', setupHint: 'Алғашқы кіру: админ құпия сөзін өзіңіз ойлап табыңыз (кемінде 8 таңба). Ол базада шифрланып сақталады.', adminPass2: 'Құпия сөзді қайталаңыз', ePass8: 'Құпия сөз кемінде 8 таңба болсын.', ePassMatch: 'Құпия сөздер сәйкес емес.', tabStudent: 'Оқушы', tabAdmin: 'Админ', login: 'Логин', password: 'Құпия сөз', adminPass: 'Админ құпия сөзі', enter: 'Кіру',
     loginHint: 'Логин мен құпия сөзді курс админі береді.', errEmpty: 'Логин мен құпия сөзді жазыңыз.', errCred: 'Логин немесе құпия сөз қате.', errBlocked: 'Доступ уақытша жабылған. Админге хабарласыңыз.', errAdmin: 'Құпия сөз қате.', errNet: 'Байланыс қатесі. Қайта көріңіз.', errSetup: 'Деректер қоры әлі қосылмаған.',
     hdrLogin: 'Кіру', hdrCab: 'Кабинет', hdrAdmin: 'Админ панель', logout: 'Шығу',
     hi: 'Сәлем', cabSub: 'Модульді таңдаңыз: алдымен теорияны оқып, сосын тапсырмаларды шығарыңыз.', access: 'Шексіз доступ',
     stDone: 'аяқталған модуль', stAvg: 'орташа нәтиже', stBest: 'сынақ олимпиада', tasks: 'тапсырма', start: 'Бастау', again: 'Қайта', newb: 'жаңа',
-    mockT: 'Сынақ олимпиада', mockShort: 'сынақ', varH: 'Тест нұсқалары', varP: '10 нұсқа · әрқайсысы {n} сұрақ · {m} минут. Жауаптар мен шешулер тест соңында ашылады.', varN: 'Нұсқа', varPb: '10 нұсқа · әрқайсысы {n} сұрақ · {m} минут · ең жоғары {p} балл (1–15: 1 балл, 16–25: 2 балл, 26–30: 3 балл).', pts: 'балл', stVar: 'нұсқа тапсырылды', stBestV: 'ең жақсы нұсқа', cabSubB: 'Нұсқаны таңдап, тестті тапсырыңыз. Жауаптар мен шешулер соңында ашылады.', bioModH: '10 нұсқа тест · 30 сұрақтан', bioModP: 'Қалалық/аудандық кезеңге дайындық: үш деңгей, 50 балл, 60 минут, жауап кілті мен шешулер.', varShort: 'нұсқа', prev: 'Артқа', finishQ: 'Тестті аяқтау керек пе?', unans: 'Жауап берілмеген сұрақ: {n}. Олар қате деп есептеледі.', cont: 'Жалғастыру', review: 'Жауаптарды талдау', yourAnsMe: 'Сенің жауабың', answers: 'Жауаптар', attH: 'Тапсырған тесттері мен жауаптары', noAtt: 'Әзірге тест тапсырмаған.', yourAns: 'Оқушы жауабы', correctAns: 'Дұрыс жауап', noAns: 'жауап берілмеген', spent: 'уақыты', mockD: 'Осы бөлімнің барлық модулінен 12 аралас сұрақ · 15 минут. Нағыз олимпиададағыдай уақытпен жұмыс жасаңыз.',
+    mockT: 'Сынақ олимпиада', mockShort: 'сынақ', olShort: 'Олимпиада', olH: 'Олимпиада есептері', olP: 'Аудандық кезеңге дайындық: 10 нұсқа, әрқайсысында 5 есеп. Есепті дәптерге шығарып, шешімін ашып тексеріңіз.', olProb: 'есеп', olShow: 'Шешімін көрсету', olHide: 'Шешімін жасыру', olSol: 'ШЕШІМІ', olAsk: 'Шешіммен салыстырыңыз. Нәтижеңіз қандай?', olOk: 'Толық шығардым', olPart: 'Жартылай', olNo: 'Шығара алмадым', olSavedOk: 'Сақталды. Жарайсыз!', olSavedErr: 'Сақталды. Бұл есеп «Қатемен жұмыс» бөліміне түсті.', olRef: 'Анықтамалық: тұрақтылар мен периодтық кесте', olHow: 'Алдымен есепті өзіңіз шығарыңыз (ұсынылатын уақыт — бір нұсқаға 3 сағат). Сосын шешімін ашып, нәтижеңізді белгілеңіз. Суретті басса, үлкейіп ашылады.', errH: 'Қатемен жұмыс', errP: 'Қайта шығаратын есеп: {n}', errNone: 'Қате кеткен есеп жоқ. Есептерді шығарып, нәтижесін белгілеңіз.', errFixed: 'түзетілгені: {n}', errHow: 'Мұнда «Жартылай» немесе «Шығара алмадым» деп белгіленген есептер жиналады. Шешімге қарамай қайта шығарып көріңіз, сосын шешімін ашып, нәтижеңізді қайта белгілеңіз. Толық шығарсаңыз, есеп «Түзетілгендер» тізіміне өтеді.', errEmpty: 'Қатемен жұмыс тізімі бос. Жарайсыз!', errDoneH: 'Түзетілгендер', cabSubO: 'Олимпиада есептерін шығарып, шешіммен салыстырыңыз. Қате кеткендері «Қатемен жұмыс» бөлімінде жиналады.', stOlDone: 'есеп тексерілді', stOlOk: 'толық шығарылды', stOlErr: 'қатемен жұмыста', olModH: 'Олимпиада есептері · 10 нұсқа', olModP: 'Республикалық олимпиаданың аудандық кезеңіне дайындық: 50 есеп, әрқайсысының толық шешімі және «Қатемен жұмыс».', varH: 'Тест нұсқалары', varP: '10 нұсқа · әрқайсысы {n} сұрақ · {m} минут. Жауаптар мен шешулер тест соңында ашылады.', varN: 'Нұсқа', varPb: '10 нұсқа · әрқайсысы {n} сұрақ · {m} минут · ең жоғары {p} балл (1–15: 1 балл, 16–25: 2 балл, 26–30: 3 балл).', pts: 'балл', stVar: 'нұсқа тапсырылды', stBestV: 'ең жақсы нұсқа', cabSubB: 'Нұсқаны таңдап, тестті тапсырыңыз. Жауаптар мен шешулер соңында ашылады.', bioModH: '10 нұсқа тест · 30 сұрақтан', bioModP: 'Қалалық/аудандық кезеңге дайындық: үш деңгей, 50 балл, 60 минут, жауап кілті мен шешулер.', varShort: 'нұсқа', prev: 'Артқа', finishQ: 'Тестті аяқтау керек пе?', unans: 'Жауап берілмеген сұрақ: {n}. Олар қате деп есептеледі.', cont: 'Жалғастыру', review: 'Жауаптарды талдау', yourAnsMe: 'Сенің жауабың', answers: 'Жауаптар', attH: 'Тапсырған тесттері мен жауаптары', noAtt: 'Әзірге тест тапсырмаған.', yourAns: 'Оқушы жауабы', correctAns: 'Дұрыс жауап', noAns: 'жауап берілмеген', spent: 'уақыты', mockD: 'Осы бөлімнің барлық модулінен 12 аралас сұрақ · 15 минут. Нағыз олимпиададағыдай уақытпен жұмыс жасаңыз.',
     back: '← Артқа', theory: 'Теория', startQuiz: 'Тапсырмаларды бастау', q: 'Сұрақ', check: 'Тексеру', next: 'Келесі →', finish: 'Аяқтау', right: 'Дұрыс!', wrong: 'Қате.', sol: 'Шешуі:',
     resH: 'Нәтиже', resGreat: 'Керемет! Олимпиадаға дайынсыз.', resGood: 'Жақсы! Қателерді қайталап шығыңыз.', resLow: 'Теорияны қайта оқып, тағы бір рет көріңіз.', toCab: 'Кабинетке', retry: 'Қайта тапсыру', timeUp: 'Уақыт бітті!', best: 'үздік',
     admH: 'Админ панель', admSub: 'Оқушыларды қосу, доступты басқару және прогрессті бақылау.',
@@ -74,17 +80,17 @@ const TX = {
     f3h: 'Пробная олимпиада', f3p: 'Смешанные вопросы по всем темам с таймером — как на настоящей олимпиаде.',
     f4h: 'Прогресс и 2 языка', f4p: 'Результаты сохраняются; курс можно проходить на казахском или русском.',
     progH: 'Программа курса', progP: '3 класса, 18 модулей: «Химия 7», «Химия 8» и «Химия 9». В каждом модуле — теория и задания олимпиадного уровня.',
-    priceH: 'Пакеты', priceP: 'Платите один раз — выбранные классы остаются у вас без ограничения срока. Оплата через WhatsApp.', p1Kick: '1 класс', p1H: 'Безлимитный доступ к одному классу', p11: 'Один класс на выбор: Химия 7, 8, 9 или Биология 7, 8', p12: 'По химии — 6 модулей и 36 задач с решениями', p13: '10 вариантов тестов этого класса', p1Msg: 'Здравствуйте! Хочу купить пакет «1 класс» курса Atomverse (5 000 ₸). Класс: ', paKick: 'Все классы', paH: 'Химия 7–9 + Биология 7–8', pa1: 'Химия: 18 модулей, 108 задач с решениями', pa2: 'Биология 7, 8: 20 вариантов тестов (по 30 вопросов)', pa3: 'Химия: 30 вариантов тестов + пробная олимпиада', paMsg: 'Здравствуйте! Хочу купить пакет «Все классы» курса Atomverse (12 000 ₸).', bestTag: 'Выгодно', payWa: 'Оплатить через WhatsApp', pkgOne: '1 класс', pkgAll: 'Все классы', haveH: 'Есть логин?', haveP: 'После оплаты администратор выдаст вам логин и пароль.', unlim: 'Безлимитный доступ', once: 'разовая оплата · без ограничения срока',
+    priceH: 'Пакеты', priceP: 'Платите один раз — выбранные классы остаются у вас без ограничения срока. Оплата через WhatsApp.', p1Kick: '1 класс', p1H: 'Безлимитный доступ к одному классу', p11: 'Один класс на выбор: Химия 7–11 или Биология 7, 8', p12: 'Химия 9–11: 50 олимпиадных задач с решениями + работа над ошибками', p13: 'Химия 7–9 и Биология: 10 вариантов тестов', p1Msg: 'Здравствуйте! Хочу купить пакет «1 класс» курса Atomverse (5 000 ₸). Класс: ', paKick: 'Все классы', paH: 'Химия 7–11 + Биология 7–8', pa1: 'Химия 9–11: 150 олимпиадных задач с решениями и работа над ошибками', pa2: 'Химия 7–9: 18 модулей, 30 вариантов тестов, пробная олимпиада', pa3: 'Биология 7, 8: 20 вариантов тестов (по 30 вопросов)', paMsg: 'Здравствуйте! Хочу купить пакет «Все классы» курса Atomverse (10 000 ₸).', bestTag: 'Выгодно', payWa: 'Оплатить через WhatsApp', pkgOne: '1 класс', pkgAll: 'Все классы', haveH: 'Есть логин?', haveP: 'После оплаты администратор выдаст вам логин и пароль.', unlim: 'Безлимитный доступ', once: 'разовая оплата · без ограничения срока',
     inc1: '18 модулей: «Химия 7», «Химия 8», «Химия 9»', inc2: 'Олимпиадные задачи с решениями', inc3: 'Пробная олимпиада с таймером', inc4: 'Личный кабинет и прогресс', inc5: 'Казахский и русский языки',
     buyWa: 'Записаться через WhatsApp', buyNo: 'Для записи обратитесь к своему учителю', haveLogin: 'У меня есть логин — войти',
-    howH: 'Как подключиться?', s1h: 'Выберите пакет', s1p: 'Нажмите «Оплатить через WhatsApp» — сообщение заполнится само.', s2h: 'Оплатите', s2p: '1 класс — 5 000 ₸, все классы — 12 000 ₸. Один раз.', s3h: 'Получите логин и пароль', s3p: 'Админ добавит вас в систему, и вы войдёте в кабинет.',
+    howH: 'Как подключиться?', s1h: 'Выберите пакет', s1p: 'Нажмите «Оплатить через WhatsApp» — сообщение заполнится само.', s2h: 'Оплатите', s2p: '1 класс — 5 000 ₸, все классы — 10 000 ₸. Один раз.', s3h: 'Получите логин и пароль', s3p: 'Админ добавит вас в систему, и вы войдёте в кабинет.',
     foot: 'Платформа подготовки к олимпиаде по химии', cpy1: '© 2026 ATOMVERSE. Все права защищены.', cpy2: 'Автор: Нұрділлаева Роза Өтемұратқызы.', cpy3: 'Внесено в Государственный реестр прав на объекты, охраняемые авторским правом, Республики Казахстан.', cpy4: 'Свидетельство № 82171 от 27.11.2026 г.',
     loginKick: 'Atomverse', loginH: 'Вход в систему', setupHint: 'Первый вход: придумайте пароль администратора (минимум 8 символов). Он хранится в базе в зашифрованном виде.', adminPass2: 'Повторите пароль', ePass8: 'Пароль должен быть не короче 8 символов.', ePassMatch: 'Пароли не совпадают.', tabStudent: 'Ученик', tabAdmin: 'Админ', login: 'Логин', password: 'Пароль', adminPass: 'Пароль администратора', enter: 'Войти',
     loginHint: 'Логин и пароль выдаёт администратор курса.', errEmpty: 'Введите логин и пароль.', errCred: 'Неверный логин или пароль.', errBlocked: 'Доступ временно закрыт. Обратитесь к админу.', errAdmin: 'Неверный пароль.', errNet: 'Ошибка соединения. Попробуйте ещё раз.', errSetup: 'Сервер ещё не настроен (база данных не подключена).',
     hdrLogin: 'Войти', hdrCab: 'Кабинет', hdrAdmin: 'Админ-панель', logout: 'Выйти',
     hi: 'Привет', cabSub: 'Выберите модуль: сначала прочитайте теорию, затем решайте задания.', access: 'Безлимитный доступ',
     stDone: 'модулей пройдено', stAvg: 'средний результат', stBest: 'пробная олимпиада', tasks: 'заданий', start: 'Начать', again: 'Заново', newb: 'новый',
-    mockT: 'Пробная олимпиада', mockShort: 'проба', varH: 'Варианты тестов', varP: '10 вариантов · по {n} вопросов · {m} минут. Ответы и решения открываются в конце теста.', varN: 'Вариант', varPb: '10 вариантов · по {n} вопросов · {m} минут · максимум {p} баллов (1–15: 1 балл, 16–25: 2 балла, 26–30: 3 балла).', pts: 'б.', stVar: 'вариантов пройдено', stBestV: 'лучший вариант', cabSubB: 'Выберите вариант и пройдите тест. Ответы и решения откроются в конце.', bioModH: '10 вариантов тестов · по 30 вопросов', bioModP: 'Подготовка к городскому/районному этапу: три уровня, 50 баллов, 60 минут, ключ ответов и решения.', varShort: 'вар.', prev: 'Назад', finishQ: 'Завершить тест?', unans: 'Без ответа: {n}. Они будут засчитаны как неверные.', cont: 'Продолжить', review: 'Разбор ответов', yourAnsMe: 'Твой ответ', answers: 'Ответы', attH: 'Пройденные тесты и ответы', noAtt: 'Пока не проходил(а) тесты.', yourAns: 'Ответ ученика', correctAns: 'Правильный ответ', noAns: 'без ответа', spent: 'время', mockD: '12 смешанных вопросов по всем модулям раздела · 15 минут. Тренируйтесь работать на время, как на олимпиаде.',
+    mockT: 'Пробная олимпиада', mockShort: 'проба', olShort: 'Олимпиада', olH: 'Олимпиадные задачи', olP: 'Подготовка к районному этапу: 10 вариантов по 5 задач. Решите задачу в тетради, затем откройте решение и проверьте себя. Задачи на казахском языке.', olProb: 'задача', olShow: 'Показать решение', olHide: 'Скрыть решение', olSol: 'РЕШЕНИЕ', olAsk: 'Сравните с решением. Каков ваш результат?', olOk: 'Решил полностью', olPart: 'Частично', olNo: 'Не решил', olSavedOk: 'Сохранено. Отлично!', olSavedErr: 'Сохранено. Задача попала в «Работу над ошибками».', olRef: 'Справочные данные: константы и периодическая таблица', olHow: 'Сначала решите задачу сами (рекомендуемое время — 3 часа на вариант). Затем откройте решение и отметьте результат. Нажмите на картинку, чтобы увеличить.', errH: 'Работа над ошибками', errP: 'Задач для повторного решения: {n}', errNone: 'Ошибок нет. Решайте задачи и отмечайте результат.', errFixed: 'исправлено: {n}', errHow: 'Здесь собраны задачи, отмеченные как «Частично» или «Не решил». Решите их снова, не глядя в решение, затем откройте решение и отметьте результат заново. Если решили полностью, задача перейдёт в «Исправленные».', errEmpty: 'Список работы над ошибками пуст. Отлично!', errDoneH: 'Исправленные', cabSubO: 'Решайте олимпиадные задачи и сверяйте с решением. Ошибки собираются в разделе «Работа над ошибками».', stOlDone: 'задач проверено', stOlOk: 'решено полностью', stOlErr: 'в работе над ошибками', olModH: 'Олимпиадные задачи · 10 вариантов', olModP: 'Подготовка к районному этапу республиканской олимпиады: 50 задач с полными решениями и «Работа над ошибками» (на казахском языке).', varH: 'Варианты тестов', varP: '10 вариантов · по {n} вопросов · {m} минут. Ответы и решения открываются в конце теста.', varN: 'Вариант', varPb: '10 вариантов · по {n} вопросов · {m} минут · максимум {p} баллов (1–15: 1 балл, 16–25: 2 балла, 26–30: 3 балла).', pts: 'б.', stVar: 'вариантов пройдено', stBestV: 'лучший вариант', cabSubB: 'Выберите вариант и пройдите тест. Ответы и решения откроются в конце.', bioModH: '10 вариантов тестов · по 30 вопросов', bioModP: 'Подготовка к городскому/районному этапу: три уровня, 50 баллов, 60 минут, ключ ответов и решения.', varShort: 'вар.', prev: 'Назад', finishQ: 'Завершить тест?', unans: 'Без ответа: {n}. Они будут засчитаны как неверные.', cont: 'Продолжить', review: 'Разбор ответов', yourAnsMe: 'Твой ответ', answers: 'Ответы', attH: 'Пройденные тесты и ответы', noAtt: 'Пока не проходил(а) тесты.', yourAns: 'Ответ ученика', correctAns: 'Правильный ответ', noAns: 'без ответа', spent: 'время', mockD: '12 смешанных вопросов по всем модулям раздела · 15 минут. Тренируйтесь работать на время, как на олимпиаде.',
     back: '← Назад', theory: 'Теория', startQuiz: 'Начать задания', q: 'Вопрос', check: 'Проверить', next: 'Далее →', finish: 'Завершить', right: 'Верно!', wrong: 'Неверно.', sol: 'Решение:',
     resH: 'Результат', resGreat: 'Отлично! Вы готовы к олимпиаде.', resGood: 'Хорошо! Разберите ошибки и повторите.', resLow: 'Перечитайте теорию и попробуйте ещё раз.', toCab: 'В кабинет', retry: 'Пройти заново', timeUp: 'Время вышло!', best: 'лучший',
     admH: 'Админ-панель', admSub: 'Добавление учеников, управление доступом и контроль прогресса.',
@@ -202,7 +208,7 @@ function renderStatic() {
   const brand = document.querySelector('.brand');
   if (!brand.children.length) brand.innerHTML = 'ATOMVERSE'.split('').map((c, i) => `<span style="transition-delay:${0.15 + i * 0.07}s">${c}</span>`).join('');
   $('featList').innerHTML = [['book', 'f1'], ['check', 'f2'], ['timer', 'f3'], ['lang', 'f4']].map(([i, k]) => `<div class="glass"><div class="ico">${ico(i)}</div><h3>${esc(t(k + 'h'))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
-  $('modList').innerHTML = TRACKS.map((tr) => `<h3 class="trk-h">${esc(L(tr.t))}</h3>` + (tr.bio ? `<div class="glass mod"><div class="num">10</div><div><h3>${esc(t('bioModH'))}</h3><p>${esc(t('bioModP'))}</p></div></div>` : '') + tr.mods.map((m, i) => `<div class="glass mod"><div class="num">${i + 1}</div><div><h3>${esc(L(m.t))}</h3><p>${esc(L(m.d))}</p></div></div>`).join('')).join('');
+  $('modList').innerHTML = TRACKS.map((tr) => `<h3 class="trk-h">${esc(L(tr.t))}</h3>` + (tr.bio ? `<div class="glass mod"><div class="num">10</div><div><h3>${esc(t('bioModH'))}</h3><p>${esc(t('bioModP'))}</p></div></div>` : '') + (tr.ol && OL[tr.id] ? `<div class="glass mod"><div class="num">50</div><div><h3>${esc(t('olModH'))}</h3><p>${esc(t('olModP'))}</p></div></div>` : '') + tr.mods.map((m, i) => `<div class="glass mod"><div class="num">${i + 1}</div><div><h3>${esc(L(m.t))}</h3><p>${esc(L(m.d))}</p></div></div>`).join('')).join('');
   const wa = String(CFG.whatsapp || '').replace(/\D/g, '');
   const waLink = (msg) => CFG.whatsappLink || `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
   const card = (k, price, best) => `<div class="glass pcard${best ? ' best' : ''}">${best ? `<span class="tag">${esc(t('bestTag'))}</span>` : ''}
@@ -307,6 +313,8 @@ function renderCabinet() {
   if (SUB && SUB.type === 'result') return renderResult();
   if (SUB && SUB.type === 'exam') return renderExam();
   if (SUB && SUB.type === 'examres') return renderExamRes();
+  if (SUB && SUB.type === 'olv') return renderOlVar();
+  if (SUB && SUB.type === 'olerr') return renderOlErr();
   const P = S.progress || {};
   const done = C.filter((m) => P[m.id]).length;
   const pcts = C.map((m) => pctOf(P[m.id])).filter((x) => x != null);
@@ -314,6 +322,7 @@ function renderCabinet() {
   const TR0 = curTrack(), mock = pctOf(P[TR0.mock]);
   const first = String(S.student.name || '').split(/\s+/)[0] || S.student.login;
   if (TR0.bio) return renderBioCab(P, first);
+  if (TR0.olOnly) return renderOlCab(P, first);
   box.innerHTML = `
   <div class="top2"><div><span class="badge b-ok">${esc(t('access'))}</span> <span class="pkg">${esc(pkgLabel(pkgOf(S.student)))}</span><h2 style="margin-top:10px">${esc(t('hi'))}, ${esc(first)}!</h2><p>${esc(t('cabSub'))}</p></div></div>
   ${myTracks().length < 2 ? '' : `<div class="tabs trk" role="tablist">${myTracks().map((tr) => `<button data-trk="${tr.id}" class="${tr.id === TK ? 'on' : ''}">${esc(L(tr.t))}</button>`).join('')}</div>`}
@@ -330,7 +339,9 @@ function renderCabinet() {
       <div class="foot"><span class="badge ${p == null ? 'b-mut' : p >= 80 ? 'b-ok' : p >= 50 ? 'b-warn' : 'b-bad'}">${p == null ? esc(t('newb')) : esc(t('best')) + ': ' + p + '%'}</span><span style="color:var(--mut);font-size:13px">${m.qs.length} ${esc(t('tasks'))}</span></div></button>`; }).join('')}
   </div>
   ${VAR ? `<div class="sec2"><div><h3>${esc(t('varH'))} · ${esc(L(TR0.t))}</h3><p>${esc(t('varP').replace('{n}', VAR.per).replace('{m}', VAR.minutes))}</p></div></div>
-  <div class="vgrid">${Array.from({ length: VAR.count }, (_, i) => { const k = VAR.key(TK, i + 1), p = pctOf(P[k]); return `<button class="vbtn" data-var="${i + 1}"><span>${esc(t('varN'))}</span><b>${i + 1}</b><span class="badge ${p == null ? 'b-mut' : p >= 80 ? 'b-ok' : p >= 50 ? 'b-warn' : 'b-bad'}">${p == null ? esc(t('newb')) : p + '%'}</span></button>`; }).join('')}</div>` : ''}`;
+  <div class="vgrid">${Array.from({ length: VAR.count }, (_, i) => { const k = VAR.key(TK, i + 1), p = pctOf(P[k]); return `<button class="vbtn" data-var="${i + 1}"><span>${esc(t('varN'))}</span><b>${i + 1}</b><span class="badge ${p == null ? 'b-mut' : p >= 80 ? 'b-ok' : p >= 50 ? 'b-warn' : 'b-bad'}">${p == null ? esc(t('newb')) : p + '%'}</span></button>`; }).join('')}</div>` : ''}
+  ${TR0.ol && OL[TR0.id] ? olSection(P, TR0) : ''}`;
+  bindOl(box);
   box.querySelectorAll('[data-var]').forEach((b) => b.onclick = () => startExam(TK, +b.dataset.var));
   box.querySelectorAll('[data-mod]').forEach((b) => b.onclick = () => { SUB = { type: 'module', i: +b.dataset.mod }; scrollTo(0, 0); renderCabinet(); });
   box.querySelector('[data-mock]').onclick = startMock;
@@ -353,6 +364,81 @@ function renderBioCab(P, first) {
   ${varGrid(P, TR0)}`;
   box.querySelectorAll('[data-var]').forEach((b) => b.onclick = () => startExam(TK, +b.dataset.var));
   box.querySelectorAll('[data-trk]').forEach((b) => b.onclick = () => { setTrack(b.dataset.trk); LS.set('av_trk', TK); renderCabinet(); });
+}
+// ---------- Олимпиада есептері (9–11): есеп → шешім → өзін-өзі бағалау → қатемен жұмыс ----------
+const olStat = (P, tr) => { const ks = Object.keys(P).filter((k) => (olParse(k) || {}).track === tr.id); return { done: ks.length, ok: ks.filter((k) => P[k].best >= 2).length, err: ks.filter((k) => P[k].best < 2).length, fixed: ks.filter((k) => P[k].best >= 2 && P[k].tries > 1).length }; };
+const olBadge = (p) => !p ? `<span class="badge b-mut">${esc(t('newb'))}</span>` : p.best >= 2 ? `<span class="badge b-ok">✓ ${esc(t('olOk'))}</span>` : p.best >= 1 ? `<span class="badge b-warn">◐ ${esc(t('olPart'))}</span>` : `<span class="badge b-bad">✗ ${esc(t('olNo'))}</span>`;
+function olSection(P, tr) {
+  const st = olStat(P, tr);
+  return `<div class="sec2"><div><h3>${esc(t('olH'))} · ${esc(L(tr.t))}</h3><p>${esc(t('olP'))}</p></div></div>
+  <div class="vgrid">${Array.from({ length: 10 }, (_, i) => { const n = [1, 2, 3, 4, 5].filter((k) => P[olKey(tr.ol, i + 1, k)]).length, ok = [1, 2, 3, 4, 5].filter((k) => (P[olKey(tr.ol, i + 1, k)] || {}).best >= 2).length;
+    return `<button class="vbtn" data-olv="${i + 1}"><span>${esc(t('varN'))}</span><b>${i + 1}</b><span class="badge ${!n ? 'b-mut' : ok === 5 ? 'b-ok' : 'b-warn'}">${!n ? esc(t('newb')) : ok + '/5 ✓'}</span></button>`; }).join('')}</div>
+  <button class="glass errcard" data-olerr="1"><div class="ico">${ico('check')}</div><div style="flex:1;text-align:left"><h3>${esc(t('errH'))}</h3><p>${esc(st.err ? t('errP').replace('{n}', st.err) : t('errNone'))}${st.fixed ? ' · ' + esc(t('errFixed').replace('{n}', st.fixed)) : ''}</p></div><span class="badge ${st.err ? 'b-bad' : 'b-ok'}">${st.err}</span></button>`;
+}
+function bindOl(box) {
+  box.querySelectorAll('[data-olv]').forEach((b) => b.onclick = () => { SUB = { type: 'olv', v: +b.dataset.olv, open: {} }; scrollTo(0, 0); renderCabinet(); });
+  const e = box.querySelector('[data-olerr]'); if (e) e.onclick = () => { SUB = { type: 'olerr', open: {} }; scrollTo(0, 0); renderCabinet(); };
+}
+function renderOlCab(P, first) {
+  const box = $('cab'), TR0 = curTrack(), st = olStat(P, TR0);
+  box.innerHTML = `
+  <div class="top2"><div><span class="badge b-ok">${esc(t('access'))}</span> <span class="pkg">${esc(pkgLabel(pkgOf(S.student)))}</span><h2 style="margin-top:10px">${esc(t('hi'))}, ${esc(first)}!</h2><p>${esc(t('cabSubO'))}</p></div></div>
+  ${myTracks().length < 2 ? '' : `<div class="tabs trk" role="tablist">${myTracks().map((tr) => `<button data-trk="${tr.id}" class="${tr.id === TK ? 'on' : ''}">${esc(L(tr.t))}</button>`).join('')}</div>`}
+  <div class="stats">
+    <div class="glass stat"><b>${st.done}${t('of')}50</b><span>${esc(t('stOlDone'))}</span><div class="bar" style="margin-top:10px"><i style="width:${st.done / 50 * 100}%"></i></div></div>
+    <div class="glass stat"><b>${st.ok}</b><span>${esc(t('stOlOk'))}</span></div>
+    <div class="glass stat"><b>${st.err}</b><span>${esc(t('stOlErr'))}</span></div>
+  </div>
+  ${olSection(P, TR0)}`;
+  bindOl(box);
+  box.querySelectorAll('[data-trk]').forEach((b) => b.onclick = () => { setTrack(b.dataset.trk); LS.set('av_trk', TK); renderCabinet(); });
+}
+const olImg = (tr, name) => `${OL[tr.id].dir}/${name}.webp`;
+function olProbCard(tr, v, k, Z, showHead) {
+  const key = olKey(tr.ol, v, k), p = (S.progress || {})[key], title = OL[tr.id].titles[v - 1][k - 1], open = Z.open[key];
+  return `<div class="glass olp" id="olp-${key}">
+    <div class="olh"><div><span style="color:var(--mut);font-size:13px">${showHead ? esc(t('varN')) + ' ' + v + ' · ' : ''}№${k} ${esc(t('olProb'))}</span><h3>${esc(title)}</h3></div>${olBadge(p)}</div>
+    <a href="${olImg(tr, 'v' + v + 'p' + k)}" target="_blank" rel="noopener"><img class="olimg" loading="lazy" src="${olImg(tr, 'v' + v + 'p' + k)}" alt="${esc(title)}"></a>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm ${open ? 'ghost' : ''}" data-sol="${key}">${esc(open ? t('olHide') : t('olShow'))}</button></div>
+    ${open ? `<div class="olsol"><div class="kick" style="margin-bottom:8px">${esc(t('olSol'))}</div><a href="${olImg(tr, 'v' + v + 's' + k)}" target="_blank" rel="noopener"><img class="olimg" loading="lazy" src="${olImg(tr, 'v' + v + 's' + k)}" alt=""></a>
+      <p style="margin:14px 0 8px;font-weight:600">${esc(t('olAsk'))}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm sa ok" data-mark="${key}" data-sc="2">✓ ${esc(t('olOk'))}</button><button class="btn sm sa part" data-mark="${key}" data-sc="1">◐ ${esc(t('olPart'))}</button><button class="btn sm sa no" data-mark="${key}" data-sc="0">✗ ${esc(t('olNo'))}</button></div></div>` : ''}
+  </div>`;
+}
+function bindOlCards(box, rerender) {
+  box.querySelectorAll('[data-sol]').forEach((b) => b.onclick = () => { const k = b.dataset.sol; SUB.open[k] = !SUB.open[k]; rerender(); });
+  box.querySelectorAll('[data-mark]').forEach((b) => b.onclick = async () => {
+    const key = b.dataset.mark, sc = +b.dataset.sc; b.disabled = true;
+    try { const r = await api('progress', { key, score: sc, total: 2 }); S.progress = r.progress; toast(sc === 2 ? t('olSavedOk') : t('olSavedErr')); }
+    catch (e) { if (e.code === 'auth' || e.code === 'blocked') { logout(); toast(t('errBlocked')); return; } toast(t('errNet')); }
+    rerender();
+  });
+}
+const olRef = (tr) => `<details class="glass olref"><summary>${esc(t('olRef'))}</summary><a href="${olImg(tr, 'ref')}" target="_blank" rel="noopener"><img class="olimg" loading="lazy" src="${olImg(tr, 'ref')}" alt=""></a></details>`;
+function renderOlVar() {
+  const Z = SUB, tr = curTrack();
+  $('cab').innerHTML = `<button class="back" id="ox">${esc(t('back'))}</button>
+  <div class="sec2" style="margin-top:6px"><div><h3>${esc(t('olH'))} · ${esc(L(tr.t))} · ${esc(t('varN'))} ${Z.v}</h3><p>${esc(t('olHow'))}</p></div></div>
+  ${olRef(tr)}
+  ${[1, 2, 3, 4, 5].map((k) => olProbCard(tr, Z.v, k, Z, false)).join('')}
+  <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn ghost sm" id="opv" ${Z.v <= 1 ? 'disabled' : ''}>← ${esc(t('varN'))} ${Z.v - 1}</button><button class="btn sm" id="onx" ${Z.v >= 10 ? 'disabled' : ''}>${esc(t('varN'))} ${Z.v + 1} →</button></div>`;
+  bindOlCards($('cab'), renderOlVar);
+  $('ox').onclick = () => { SUB = null; renderCabinet(); };
+  $('opv').onclick = () => { SUB = { type: 'olv', v: Z.v - 1, open: {} }; scrollTo(0, 0); renderOlVar(); };
+  $('onx').onclick = () => { SUB = { type: 'olv', v: Z.v + 1, open: {} }; scrollTo(0, 0); renderOlVar(); };
+}
+function renderOlErr() {
+  const Z = SUB, tr = curTrack(), P = S.progress || {};
+  const ks = Object.keys(P).map((k) => ({ k, o: olParse(k) })).filter((x) => x.o && x.o.track === tr.id).sort((a, b) => a.o.v - b.o.v || a.o.k - b.o.k);
+  Z.list = Z.list || ks.filter((x) => P[x.k].best < 2).map((x) => x.k); // тізім ашылған сәттегі қателер (түзетілсе де бетте қалады)
+  const fixed = ks.filter((x) => P[x.k].best >= 2 && P[x.k].tries > 1);
+  $('cab').innerHTML = `<button class="back" id="ox">${esc(t('back'))}</button>
+  <div class="sec2" style="margin-top:6px"><div><h3>${esc(t('errH'))} · ${esc(L(tr.t))}</h3><p>${esc(t('errHow'))}</p></div></div>
+  ${olRef(tr)}
+  ${Z.list.length ? Z.list.map((k) => { const o = olParse(k); return olProbCard(tr, o.v, o.k, Z, true); }).join('') : `<div class="glass empty" style="padding:26px;text-align:center">${esc(t('errEmpty'))}</div>`}
+  ${fixed.length ? `<div class="sec2"><div><h3>${esc(t('errDoneH'))} (${fixed.length})</h3></div></div><div class="glass" style="padding:14px 18px">${fixed.map((x) => `<div style="padding:4px 0">✓ ${esc(t('varN'))} ${x.o.v} · №${x.o.k} ${esc(OL[tr.id].titles[x.o.v - 1][x.o.k - 1])}</div>`).join('')}</div>` : ''}`;
+  bindOlCards($('cab'), renderOlErr);
+  $('ox').onclick = () => { SUB = null; renderCabinet(); };
 }
 function renderModule() {
   const m = C[SUB.i];
@@ -475,7 +561,7 @@ async function loadStudents() {
 function renderAdmin() {
   const box = $('adm'), L2 = S.students, n = ALL.length;
   const paidN = L2.filter((s) => s.paid).length;
-  const modPct = (s) => { const trs = pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s)); const ks = trs.flatMap((x) => x.mods.map((m) => m.id).concat(VAR ? Array.from({ length: VAR.count }, (_, i) => VAR.key(x.id, i + 1)) : [])); return Math.round(ks.filter((k) => s.progress && s.progress[k]).length / Math.max(1, ks.length) * 100); };
+  const modPct = (s) => { const trs = pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s)); const ks = trs.flatMap((x) => x.mods.map((m) => m.id).concat(VAR && hasVar(x) ? Array.from({ length: VAR.count }, (_, i) => VAR.key(x.id, i + 1)) : []).concat(x.ol && OL[x.id] ? Array.from({ length: 50 }, (_, i) => olKey(x.ol, Math.floor(i / 5) + 1, i % 5 + 1)) : [])); return Math.round(ks.filter((k) => s.progress && s.progress[k]).length / Math.max(1, ks.length) * 100); };
   const q = AQ.toLowerCase();
   const list = L2.filter((s) => !q || [s.name, s.login, s.grade, s.phone, s.note].join(' ').toLowerCase().includes(q));
   box.innerHTML = `
@@ -494,7 +580,7 @@ function renderAdmin() {
       <td class="c-who who"><b>${esc(s.name)}</b><span>${esc([s.grade && s.grade + (LANG === 'ru' ? ' кл.' : ' сынып'), s.phone].filter(Boolean).join(' · '))}</span></td>
       <td><code>${esc(s.login)}</code></td>
       <td>${s.active ? '' : `<span class="badge b-bad">${esc(t('blocked'))}</span> `}<span class="badge ${s.paid ? 'b-ok' : 'b-warn'}">${esc(s.paid ? t('paid') : t('unpaid'))}</span><div style="margin-top:6px"><span class="pkg">${esc(pkgLabel(pkgOf(s)))}</span></div></td>
-      <td><div class="mini"><div class="bar"><i style="width:${p}%"></i></div>${(pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s))).map((tr) => { const pr = s.progress || {}, d = tr.mods.filter((m) => pr[m.id]).length, mk = pctOf(pr[tr.mock]); const vd = VAR ? Array.from({ length: VAR.count }, (_, i) => pr[VAR.key(tr.id, i + 1)]).filter(Boolean).length : 0; return `<div style="font-size:12.5px;color:var(--mut);white-space:nowrap">${esc(L(tr.t))}: ${tr.bio ? '' : d + '/' + tr.mods.length}${mk != null ? ' · ' + esc(t('mockShort')) + ' ' + mk + '%' : ''}${vd ? ' · ' + esc(t('varShort')) + ' ' + vd + '/' + VAR.count : ''}</div>`; }).join('')}</div></td>
+      <td><div class="mini"><div class="bar"><i style="width:${p}%"></i></div>${(pkgOf(s) === 'all' ? TRACKS : TRACKS.filter((x) => x.id === pkgOf(s))).map((tr) => { const pr = s.progress || {}, d = tr.mods.filter((m) => pr[m.id]).length, mk = pctOf(pr[tr.mock]); const vd = VAR && hasVar(tr) ? Array.from({ length: VAR.count }, (_, i) => pr[VAR.key(tr.id, i + 1)]).filter(Boolean).length : 0; const od = tr.ol ? Object.keys(pr).filter((k) => (olParse(k) || {}).track === tr.id) : []; const odOk = od.filter((k) => pr[k].best >= 2).length; return `<div style="font-size:12.5px;color:var(--mut);white-space:nowrap">${esc(L(tr.t))}: ${tr.bio || tr.olOnly ? '' : d + '/' + tr.mods.length}${od.length ? ' · ' + esc(t('olShort')) + ' ' + odOk + '/' + od.length + '✓' : ''}${mk != null ? ' · ' + esc(t('mockShort')) + ' ' + mk + '%' : ''}${vd ? ' · ' + esc(t('varShort')) + ' ' + vd + '/' + VAR.count : ''}</div>`; }).join('')}</div></td>
       <td class="c-hide" style="color:var(--mut);font-size:13.5px;white-space:nowrap">${esc(fmtDate(s.lastSeen))}</td>
       <td class="c-act"><div class="acts"><button class="btn sm" data-at="${esc(s.login)}">${esc(t('answers'))}</button><button class="btn sm ghost" data-ed="${esc(s.login)}">${esc(t('edit'))}</button><button class="btn sm ghost" data-bl="${esc(s.login)}">${esc(s.active ? t('block') : t('unblock'))}</button><button class="btn sm danger" data-dl="${esc(s.login)}">${esc(t('del'))}</button></div></td></tr>`; }).join('')}
     </tbody></table>`}
@@ -532,7 +618,7 @@ async function showAttempts(s) {
         <div class="aa me">${esc(t('yourAns'))}: <b>${ch >= 0 ? 'ABCDE'[ch] + ') ' : ''}${esc(mine)}</b>${ok ? ' ✓' : ''}</div>
         ${ok ? '' : `<div class="aa ok">${esc(t('correctAns'))}: <b>${'ABCDE'[q.a]}) ${esc(L(q.o[q.a]))}</b></div>`}</li>`;
     }).join('');
-    return `<details class="glass"><summary><span><b>${esc(title)}</b><br><span style="color:var(--mut);font-size:13px">${esc(when)}${a.sec ? ' · ' + esc(t('spent')) + ' ' + secT(a.sec) : ''}</span></span><span class="badge ${pct >= 80 ? 'b-ok' : pct >= 50 ? 'b-warn' : 'b-bad'}">${a.score}/${a.total} · ${pct}%</span></summary><ol>${rows}</ol></details>`;
+    return `<details class="glass"><summary><span><b>${esc(title)}</b><br><span style="color:var(--mut);font-size:13px">${esc(when)}${a.sec ? ' · ' + esc(t('spent')) + ' ' + secT(a.sec) : ''}</span></span>${olParse(a.key) ? `<span class="badge ${a.score >= 2 ? 'b-ok' : a.score >= 1 ? 'b-warn' : 'b-bad'}">${esc(a.score >= 2 ? t('olOk') : a.score >= 1 ? t('olPart') : t('olNo'))}</span>` : `<span class="badge ${pct >= 80 ? 'b-ok' : pct >= 50 ? 'b-warn' : 'b-bad'}">${a.score}/${a.total} · ${pct}%</span>`}</summary><ol>${rows}</ol></details>`;
   }).join('');
 }
 const TR = { 'а': 'a', 'ә': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'ғ': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'i', 'к': 'k', 'қ': 'q', 'л': 'l', 'м': 'm', 'н': 'n', 'ң': 'n', 'о': 'o', 'ө': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ұ': 'u', 'ү': 'u', 'ф': 'f', 'х': 'h', 'һ': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sh', 'ъ': '', 'ы': 'y', 'і': 'i', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya' };
@@ -566,7 +652,7 @@ function studentForm(s) {
     $('sName').oninput = () => { if (!touched) $('sLogin').value = suggestLogin($('sName').value); };
     $('sGen').onclick = () => { $('sPass').value = genPass(); };
     let pkgTouched = !isNew; $('sPkg').onchange = () => { pkgTouched = true; };
-    $('sGrade').oninput = () => { if (pkgTouched) return; const g = ($('sGrade').value.match(/\d+/) || [])[0]; $('sPkg').value = g === '7' ? 'c7' : g === '8' ? 'base' : g === '9' ? 'c9' : 'all'; };
+    $('sGrade').oninput = () => { if (pkgTouched) return; const g = ($('sGrade').value.match(/\d+/) || [])[0]; $('sPkg').value = g === '7' ? 'c7' : g === '8' ? 'base' : g === '9' ? 'c9' : g === '10' ? 'c10' : g === '11' ? 'c11' : 'all'; };
     $('sCancel').onclick = closeDlg;
     $('sf').onsubmit = async (e) => {
       e.preventDefault();

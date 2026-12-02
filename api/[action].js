@@ -57,9 +57,9 @@ function samePw(pw, salt, hash) {
 }
 const clean = (s, n = 80) => String(s == null ? '' : s).trim().slice(0, n);
 const okLogin = (l) => /^[a-z0-9._-]{3,32}$/.test(l);
-const PKGS = ['c7', 'base', 'c9', 'b7', 'b8', 'all'];
+const PKGS = ['c7', 'base', 'c9', 'c10', 'c11', 'b7', 'b8', 'all'];
 // Сұрақ/тест кілтінің қай сыныпқа жататынын анықтау: c7-*, mock7 → c7; c9-*, mock9 → c9; қалғаны → base
-const trackOfKey = (k) => /^(c7-|mock7$|v7-)/.test(k) ? 'c7' : /^(c9-|mock9$|v9-)/.test(k) ? 'c9' : /^vb7-/.test(k) ? 'b7' : /^vb8-/.test(k) ? 'b8' : 'base';
+const trackOfKey = (k) => /^(c7-|mock7$|v7-)/.test(k) ? 'c7' : /^(c9-|mock9$|v9-|ol9-)/.test(k) ? 'c9' : /^ol10-/.test(k) ? 'c10' : /^ol11-/.test(k) ? 'c11' : /^vb7-/.test(k) ? 'b7' : /^vb8-/.test(k) ? 'b8' : 'base';
 const publicStudent = (s) => ({ pkg: PKGS.includes(s.pkg) ? s.pkg : 'all', login: s.login, name: s.name, grade: s.grade, phone: s.phone, paid: !!s.paid, active: s.active !== false, note: s.note, created: s.created, lastSeen: s.lastSeen || null });
 
 async function getStudent(login) {
