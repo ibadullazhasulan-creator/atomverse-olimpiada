@@ -218,6 +218,12 @@ select option{background:#0b1436}
 .olsol{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line2)}
 .olref{margin-top:12px;padding:12px 16px} .olref summary{cursor:pointer;font-weight:600} .olref img{margin-top:12px}
 .btn.sa.ok{background:linear-gradient(135deg,#1fae76,#5fe3a8)} .btn.sa.part{background:linear-gradient(135deg,#d68a1a,#ffc46b);color:#241500} .btn.sa.no{background:linear-gradient(135deg,#c8344c,#ff7d8f)}
+.tarifs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tarif{display:flex;flex-direction:column;gap:2px;margin:0;padding:12px 14px;border-radius:14px;border:1px solid var(--line2);background:rgba(4,8,26,.5);cursor:pointer;position:relative}
+.tarif input{position:absolute;opacity:0;pointer-events:none}
+.tarif b{font-size:15px;color:#fff} .tarif span{font-family:Montserrat;font-weight:800;font-size:18px;color:var(--blue)}
+.tarif:has(input:checked){border-color:var(--pearl);background:rgba(201,184,255,.14);box-shadow:0 0 0 2px rgba(201,184,255,.35)}
+.tarifbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 18px}
 .toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:50;background:#eaf0ff;color:#06102e;padding:10px 18px;border-radius:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 @media(max-width:820px){.price,.price2{grid-template-columns:1fr}}
 @media(max-width:700px){
